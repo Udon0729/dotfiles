@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+wallpaper_root="$HOME/Pictures/Wallpapers"
+state_root="${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-meridian"
+state_file="$state_root/wallpaper"
+force=0
+reload=1
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --force)
+      force=1
+      ;;
+    --defer-reload)
+      reload=0
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      printf 'Unknown option: %s\n' "$1" >&2
+      exit 2
+      ;;
+    *)
+      break
+      ;;
+  esac
+  shift
+done
+
+requested="${1:-}"
+if [ ! -f "$requested" ]; then
+  printf 'Wallpaper is not a readable image file: %s\n' "$requested" >&2
+  exit 1
+fi
+
+resolved="$(realpath "$requested")"
+wallpaper_root_resolved="$(realpath "$wallpaper_root")"
+case "$resolved" in
+  "$wallpaper_root_resolved"/*) ;;
+  *)
+    printf 'Refusing wallpaper outside %s: %s\n' \
+      "$wallpaper_root_resolved" "$resolved" >&2
+    exit 1
+    ;;
+esac
+
+mkdir -p "$state_root"
+exec 9>"$state_root/theme.lock"
+flock 9
+
+current=""
+if [ -r "$state_file" ]; then
+  current="$(sed -n '1p' "$state_file")"
+fi
+
+if [ "$force" -eq 0 ] && [ "$current" = "$resolved" ] && \
+   [ -s "$root/generated/rofi-colors.rasi" ]; then
+  exit 0
+fi
+
+matugen image "$resolved" \
+  --config "$root/matugen/config.toml" \
+  --mode dark \
+  --type scheme-content \
+  --prefer saturation \
+  --quiet
+
+ln -sfn "$resolved" "$root/current-wallpaper"
+printf '%s\n' "$resolved" > "$state_file"
+
+if [ "$reload" -eq 1 ]; then
+  "$root/scripts/reload-theme"
+fi

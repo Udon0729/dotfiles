@@ -1,0 +1,105 @@
+[
+  {
+    "name": "meridian-main",
+    "output": ["HDMI-A-1"],
+    "layer": "top",
+    "position": "top",
+    "height": 42,
+    "width": 1640,
+    "margin-top": 10,
+    "exclusive": true,
+    "passthrough": false,
+    "reload_style_on_change": true,
+    "modules-left": ["custom/nix", "temperature", "pulseaudio"],
+    "modules-center": ["clock", "hyprland/workspaces"],
+    "modules-right": ["network", "battery", "tray", "custom/notifications", "custom/power"],
+    "custom/nix": {
+      "format": "",
+      "tooltip": true,
+      "tooltip-format": "NixOS · Hyprland Meridian",
+      "on-click": "$HOME/.config/hypr/meridian/scripts/launcher"
+    },
+    "temperature": {
+      "critical-threshold": 85,
+      "format": " {temperatureC}°",
+      "format-critical": " {temperatureC}°",
+      "tooltip": false
+    },
+    "pulseaudio": {
+      "format": "{icon} {volume}%",
+      "format-muted": "󰝟 mute",
+      "format-icons": {"default": ["", "", ""]},
+      "scroll-step": 5,
+      "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+      "on-click-right": "pavucontrol"
+    },
+    "clock": {
+      "interval": 1,
+      "format": "{:%a  %H:%M}",
+      "format-alt": "{:%Y年%m月%d日  %H:%M:%S}",
+      "tooltip-format": "<tt><small>{calendar}</small></tt>",
+      "calendar": {"mode": "month", "weeks-pos": "right"}
+    },
+    "hyprland/workspaces": {
+      "format": "{id}",
+      "sort-by-number": true,
+      "active-only": false,
+      "all-outputs": false
+    },
+    "network": {
+      "interval": 3,
+      "format-wifi": "  {essid}",
+      "format-ethernet": "󰈀  wired",
+      "format-disconnected": "󰖪  offline",
+      "tooltip-format": "{ifname} · {ipaddr}/{cidr}\n{bandwidthDownBytes} ↓  {bandwidthUpBytes} ↑",
+      "on-click": "nm-connection-editor"
+    },
+    "battery": {
+      "states": {"warning": 30, "critical": 15},
+      "format": "{icon} {capacity}%",
+      "format-charging": "󰂄 {capacity}%",
+      "format-plugged": "󰚥 {capacity}%",
+      "format-icons": ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
+    },
+    "tray": {"icon-size": 16, "spacing": 8},
+    "custom/notifications": {
+      "format": "",
+      "tooltip": false,
+      "on-click": "swaync-client --toggle-panel",
+      "on-click-right": "swaync-client --toggle-dnd"
+    },
+    "custom/power": {
+      "format": "",
+      "tooltip": true,
+      "tooltip-format": "電源メニュー",
+      "on-click": "$HOME/.config/hypr/meridian/scripts/power-menu"
+    }
+  },
+  {
+    "name": "meridian-aux",
+    "output": ["DP-2"],
+    "layer": "top",
+    "position": "top",
+    "height": 36,
+    "width": 964,
+    "margin-top": 8,
+    "exclusive": true,
+    "reload_style_on_change": true,
+    "modules-left": ["custom/nix"],
+    "modules-center": ["hyprland/workspaces"],
+    "modules-right": ["clock", "network"],
+    "custom/nix": {"format": "", "tooltip": false},
+    "hyprland/workspaces": {
+      "format": "{id}",
+      "sort-by-number": true,
+      "all-outputs": false
+    },
+    "clock": {"format": "{:%H:%M}", "tooltip": false},
+    "network": {
+      "format-wifi": "",
+      "format-ethernet": "󰈀",
+      "format-disconnected": "󰖪",
+      "tooltip": false
+    }
+  }
+]

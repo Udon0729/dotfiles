@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/hypr"
+state_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/hyprland"
+help_file="${config_dir}/shortcuts.txt"
+seen_marker="${state_dir}/shortcut-help-v1-seen"
+
+if [[ "${1:-}" == "--first-run" ]]; then
+    mkdir -p -- "${state_dir}"
+
+    if [[ -e "${seen_marker}" ]]; then
+        exit 0
+    fi
+
+    : > "${seen_marker}"
+fi
+
+if [[ ! -r "${help_file}" ]]; then
+    printf 'Hyprland shortcut file is not readable: %s\n' "${help_file}" >&2
+    exit 1
+fi
+
+exec kitty \
+    --class hyprland-shortcuts \
+    --title "Hyprland shortcuts" \
+    --override confirm_os_window_close=0 \
+    --override shell_integration=disabled \
+    less -R "${help_file}"

@@ -1,0 +1,15 @@
+# Runtime caches, logs, machine-generated state — never track
+config/fcitx5/conf/cached_layouts
+config/mozc/
+config/easyeffects/db/easyeffectsrc
+*.qmlc
+*.log
+
+# Leftover manual backup snapshots (history lives in git instead)
+*backup*
+*.bak
+.pre-*
+
+# Nix build output symlinks
+nixos/result
+result

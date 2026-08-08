@@ -1,0 +1,17 @@
+input {
+    keyboard {
+        // An empty xkb block reads the existing systemd-localed US layout.
+        // The physical JIS keyboard conversion remains handled globally by keyd.
+        xkb {
+        }
+    }
+
+    touchpad {
+        tap
+        dwt
+    }
+
+    mouse {
+        middle-emulation
+    }
+}

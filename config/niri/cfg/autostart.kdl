@@ -1,0 +1,5 @@
+// Noctalia is compositor-scoped: it starts in Niri, not in Plasma.
+spawn-at-startup "noctalia"
+
+// Output positions are owned by cfg/display.kdl. Do not start Kanshi here:
+// its older monitor identities and coordinates would race Niri at login.

@@ -1,0 +1,10 @@
+* {
+  background: {{ colors.surface.default.rgba | set_alpha: 0.72 }};
+  surface: {{ colors.surface_container.default.rgba | set_alpha: 0.62 }};
+  foreground: {{ colors.on_surface.default.hex }};
+  primary: {{ colors.primary.default.hex }};
+  selected: {{ colors.primary.default.rgba | set_alpha: 0.82 }};
+  selected-text: {{ colors.on_primary.default.hex }};
+  outline: {{ colors.outline.default.rgba | set_alpha: 0.58 }};
+  urgent: {{ colors.error.default.hex }};
+}

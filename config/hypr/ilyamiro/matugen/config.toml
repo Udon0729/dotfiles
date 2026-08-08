@@ -1,0 +1,6 @@
+[config]
+reload_apps = false
+
+[templates.quickshell]
+input_path = "~/.config/hypr/ilyamiro/matugen/templates/qs_colors.json.template"
+output_path = "~/.cache/quickshell/colors.json"

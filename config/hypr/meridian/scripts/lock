@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+if pidof hyprlock >/dev/null 2>&1; then
+  exit 0
+fi
+exec hyprlock --config "$root/hyprlock/config.conf"

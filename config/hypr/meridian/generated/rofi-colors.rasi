@@ -1,0 +1,10 @@
+* {
+  background: rgba(27, 17, 14, 0.72);
+  surface: rgba(41, 29, 26, 0.62);
+  foreground: #f4ded8;
+  primary: #ffb59f;
+  selected: rgba(255, 181, 159, 0.82);
+  selected-text: #5f1600;
+  outline: rgba(166, 139, 131, 0.58);
+  urgent: #ffb4ab;
+}

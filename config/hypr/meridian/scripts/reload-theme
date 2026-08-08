@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+
+# Matugen is also run during installation from Niri. Do not signal or restyle
+# another compositor's processes in that case.
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+  exit 0
+fi
+
+if [ -r "$root/generated/palette.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$root/generated/palette.sh"
+  primary="${MERIDIAN_PRIMARY#\#}"
+  tertiary="${MERIDIAN_TERTIARY#\#}"
+  outline="${MERIDIAN_OUTLINE#\#}"
+  hyprctl keyword general:col.active_border \
+    "rgba(${primary}ee) rgba(${tertiary}ee) 45deg" >/dev/null
+  hyprctl keyword general:col.inactive_border \
+    "rgba(${outline}66)" >/dev/null
+fi
+
+systemctl --user kill \
+  --kill-whom=main \
+  --signal=SIGUSR2 \
+  hyprland-meridian-waybar.service >/dev/null 2>&1 || true
+swaync-client --reload-css --skip-wait >/dev/null 2>&1 || true
+pkill -USR1 -x kitty >/dev/null 2>&1 || true
+pkill -USR1 -x .kitty-wrapped >/dev/null 2>&1 || true

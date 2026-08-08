@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+exec kitty --class meridian-terminal \
+  --config "$root/kitty.conf" "$@"

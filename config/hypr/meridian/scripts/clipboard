@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+choice="$(cliphist list | rofi -no-config -dmenu -i \
+  -p 'Clipboard' -theme "$root/rofi/menu.rasi")" || exit 0
+[ -n "$choice" ] || exit 0
+printf '%s\n' "$choice" | cliphist decode | wl-copy

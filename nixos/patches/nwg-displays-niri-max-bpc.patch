@@ -1,0 +1,34 @@
+diff --git a/nwg_displays/settings_applier/settings_applier.py b/nwg_displays/settings_applier/settings_applier.py
+index b212501..4e0d4af 100644
+--- a/nwg_displays/settings_applier/settings_applier.py
++++ b/nwg_displays/settings_applier/settings_applier.py
+@@ -155,5 +155,6 @@ class SettingsApplier:
+                 "scale": d["scale"],
+                 "transform": d["transform"],
+-                "adaptive_sync": d.get("adaptive_sync", False)
++                "adaptive_sync": d.get("adaptive_sync", False),
++                "ten_bit": d.get("ten_bit", False)
+             }
+             kdl_data.append(display_config)
+@@ -387,5 +388,6 @@ class SettingsApplier:
+                 "scale": db.scale,
+                 "transform": db.transform,
+-                "adaptive_sync": db.adaptive_sync
++                "adaptive_sync": db.adaptive_sync,
++                "ten_bit": db.ten_bit
+             }
+             kdl_data.append(display_config)
+diff --git a/nwg_displays/tools.py b/nwg_displays/tools.py
+index 2ff65a2..618971b 100644
+--- a/nwg_displays/tools.py
++++ b/nwg_displays/tools.py
+@@ -544,6 +544,9 @@ def save_kdl_output(data, file_path):
+         # Scale
+         text_file.write(f'    scale {d["scale"]}\n')
+         
++        # Limit link bandwidth unless 10-bit output was explicitly requested.
++        text_file.write(f'    max-bpc {10 if d.get("ten_bit", False) else 8}\n')
++        
+         # Transform
+         if d["transform"] != "normal":
+             text_file.write(f'    transform "{d["transform"]}"\n')

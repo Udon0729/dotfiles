@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+exec rofi -no-config -show drun -show-icons \
+  -theme "$root/rofi/launcher.rasi"

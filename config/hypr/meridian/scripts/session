@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+target="hyprland-meridian.target"
+
+case "${1:-}" in
+  start)
+    # Import the live Hyprland socket/display and the exact input-method
+    # variables used by the working Niri session before services are started.
+    export GTK_IM_MODULE=fcitx
+    export QT_IM_MODULE=fcitx
+    export XMODIFIERS=@im=fcitx
+    export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Hyprland}"
+    export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-Hyprland}"
+    export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+
+    systemctl --user import-environment \
+      DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
+      XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+      GTK_IM_MODULE QT_IM_MODULE XMODIFIERS
+
+    if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+      dbus-update-activation-environment --systemd \
+        DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
+        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+        GTK_IM_MODULE QT_IM_MODULE XMODIFIERS
+    fi
+
+    systemctl --user daemon-reload
+    systemctl --user stop hyprland-meridian-wallpaper-watch.service \
+      >/dev/null 2>&1 || true
+
+    # The XDG autostart generator can inherit an older compositor socket.
+    # Restarting fcitx under the session target gives Mozc the live Hyprland
+    # environment while retaining the user's existing fcitx profile.
+    systemctl --user stop 'app-org.fcitx.Fcitx5@autostart.service' \
+      >/dev/null 2>&1 || true
+    systemctl --user start "$target"
+
+    for _attempt in $(seq 1 30); do
+      if awww query >/dev/null 2>&1; then
+        break
+      fi
+      sleep 0.1
+    done
+    "$root/scripts/set-wallpaper" --restore
+    systemctl --user start hyprland-meridian-wallpaper-watch.service
+    ;;
+
+  stop)
+    systemctl --user stop hyprland-meridian-wallpaper-watch.service \
+      >/dev/null 2>&1 || true
+    systemctl --user stop "$target" >/dev/null 2>&1 || true
+    ;;
+
+  *)
+    printf 'usage: %s {start|stop}\n' "$0" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,139 @@
+{
+  config,
+  pkgs,
+  caelestia-shell,
+  ...
+}:
+
+{
+  imports = [
+    caelestia-shell.homeManagerModules.default
+  ];
+
+  home.username = "munaoka";
+  home.homeDirectory = "/home/munaoka";
+  home.stateVersion = "26.05";
+
+  programs.home-manager.enable = true;
+
+  # Caelestia Shell
+  programs.caelestia = {
+    enable = true;
+
+    # Hyprlandのexec-onceから起動する。
+    systemd = {
+      enable = false;
+      target = "graphical-session.target";
+      environment = [ ];
+    };
+
+    cli = {
+      enable = true;
+
+      settings = {
+        theme.enableGtk = true;
+      };
+    };
+
+    settings = {
+      bar.status.showBattery = true;
+      paths.wallpaperDir = "~/Pictures/Wallpapers";
+    };
+  };
+
+  # NixOS側で有効化したHyprlandをHome Managerから設定する。
+  wayland.windowManager.hyprland = {
+    enable = true;
+
+    # NixOSモジュール側のHyprlandとポータルを使用する。
+    package = null;
+    portalPackage = null;
+
+    systemd.enable = false;
+
+    settings = {
+      "$mod" = "SUPER";
+      "$terminal" = "kitty";
+      "$fileManager" = "nautilus";
+
+      monitor = [
+        ",preferred,auto,1"
+      ];
+
+      exec-once = [
+        "caelestia shell -d"
+        "nm-applet --indicator"
+        "blueman-applet"
+        "wl-paste --type text --watch cliphist store"
+        "wl-paste --type image --watch cliphist store"
+      ];
+
+      input = {
+        kb_layout = "jp";
+        follow_mouse = 1;
+
+        touchpad = {
+          natural_scroll = true;
+          tap-to-click = true;
+        };
+      };
+
+      general = {
+        gaps_in = 5;
+        gaps_out = 10;
+        border_size = 2;
+      };
+
+      decoration = {
+        rounding = 10;
+
+        blur = {
+          enabled = true;
+          size = 8;
+          passes = 2;
+        };
+      };
+
+      animations.enabled = true;
+
+      misc = {
+        disable_hyprland_logo = true;
+        disable_splash_rendering = true;
+      };
+
+      bind = [
+        "$mod, Return, exec, $terminal"
+        "$mod, E, exec, $fileManager"
+        "$mod, Q, killactive"
+        "$mod, F, fullscreen"
+        "$mod, V, togglefloating"
+        "$mod SHIFT, M, exit"
+
+        "$mod, 1, workspace, 1"
+        "$mod, 2, workspace, 2"
+        "$mod, 3, workspace, 3"
+        "$mod, 4, workspace, 4"
+        "$mod, 5, workspace, 5"
+
+        "$mod SHIFT, 1, movetoworkspace, 1"
+        "$mod SHIFT, 2, movetoworkspace, 2"
+        "$mod SHIFT, 3, movetoworkspace, 3"
+        "$mod SHIFT, 4, movetoworkspace, 4"
+        "$mod SHIFT, 5, movetoworkspace, 5"
+      ];
+    };
+  };
+
+  # UWSMへHome Managerの環境変数を読み込ませる。
+  xdg.configFile."uwsm/env".source =
+    "${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh";
+
+  xdg.userDirs = {
+    enable = true;
+    createDirectories = true;
+  };
+
+  home.sessionVariables = {
+    NIXOS_OZONE_WL = "1";
+  };
+}

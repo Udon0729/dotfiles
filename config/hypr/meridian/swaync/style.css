@@ -1,0 +1,84 @@
+@import url("../generated/swaync-colors.css");
+
+:root {
+  --cc-bg: alpha(@surface, 0.91);
+  --noti-border-color: alpha(@outline, 0.34);
+  --noti-bg: 27, 33, 30;
+  --noti-bg-alpha: 0.91;
+  --noti-bg-darker: @surface;
+  --noti-bg-hover: @surface_container_high;
+  --noti-bg-focus: alpha(@primary, 0.16);
+  --noti-close-bg: alpha(@on_surface, 0.10);
+  --noti-close-bg-hover: alpha(@primary, 0.22);
+  --text-color: @on_surface;
+  --text-color-disabled: alpha(@on_surface, 0.48);
+  --bg-selected: @primary;
+  --border-radius: 12px;
+  --font-size-body: 13px;
+  --font-size-summary: 14px;
+}
+
+* {
+  font-family: "JetBrainsMono Nerd Font", "Noto Sans CJK JP", sans-serif;
+}
+
+.control-center {
+  color: @on_surface;
+  background: alpha(@surface, 0.90);
+  border: 1px solid alpha(@outline, 0.34);
+  border-radius: 16px;
+  box-shadow: 0 16px 38px alpha(black, 0.42);
+  padding: 12px;
+}
+
+.notification-row .notification-background .notification {
+  color: @on_surface;
+  background: alpha(@surface_container, 0.92);
+  border: 1px solid alpha(@outline, 0.28);
+  border-radius: 12px;
+  box-shadow: 0 8px 22px alpha(black, 0.28);
+}
+
+.notification-row .notification-background .notification.critical {
+  border-color: alpha(@error, 0.78);
+}
+
+.widget-buttons-grid {
+  padding: 4px;
+}
+
+.widget-buttons-grid > flowbox > flowboxchild > button {
+  min-height: 46px;
+  color: @on_surface;
+  background: alpha(@surface_container, 0.82);
+  border: 1px solid alpha(@outline, 0.24);
+  border-radius: 10px;
+}
+
+.widget-buttons-grid > flowbox > flowboxchild > button:hover,
+.widget-buttons-grid > flowbox > flowboxchild > button.toggle:checked {
+  color: @on_primary;
+  background: @primary;
+}
+
+.widget-title,
+.widget-dnd,
+.widget-volume,
+.widget-mpris {
+  color: @on_surface;
+  background: alpha(@surface_container, 0.64);
+  border-radius: 11px;
+  margin: 5px 0;
+  padding: 8px;
+}
+
+scale trough {
+  min-height: 7px;
+  background: alpha(@outline, 0.20);
+  border-radius: 8px;
+}
+
+scale highlight {
+  background: @primary;
+  border-radius: 8px;
+}

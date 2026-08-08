@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+wallpaper_root="$HOME/Pictures/Wallpapers"
+default_wallpaper="$wallpaper_root/Meridian/meridian-teal.png"
+state_root="${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-meridian"
+state_file="$state_root/wallpaper"
+renderer_slot_file="$state_root/wallpaper-renderer-slot"
+renderer_lock_file="$state_root/wallpaper-renderer.lock"
+theme_output="${MERIDIAN_THEME_OUTPUT:-HDMI-A-1}"
+
+mkdir -p "$state_root"
+exec 9>"$renderer_lock_file"
+flock 9
+
+slot_namespace() {
+  case "$1" in
+    a) printf '%s\n' "" ;;
+    b) printf '%s\n' "-meridian-b" ;;
+    *) return 1 ;;
+  esac
+}
+
+slot_unit() {
+  case "$1" in
+    a) printf '%s\n' "hyprland-meridian-awww.service" ;;
+    b) printf '%s\n' "hyprland-meridian-awww-b.service" ;;
+    *) return 1 ;;
+  esac
+}
+
+query_slot() {
+  local namespace
+  namespace="$(slot_namespace "$1")"
+  if [ -n "$namespace" ]; then
+    awww query --namespace="$namespace"
+  else
+    awww query
+  fi
+}
+
+slot_ready() {
+  local unit
+  unit="$(slot_unit "$1")"
+  systemctl --user is-active --quiet "$unit" && \
+    query_slot "$1" >/dev/null 2>&1
+}
+
+displayed_for_slot() {
+  local query candidate
+  query="$(query_slot "$1" 2>/dev/null || true)"
+  candidate="$(printf '%s\n' "$query" | awk -v output="$theme_output" '
+    index($0, ": " output ": ") && /currently displaying: image: / {
+      sub(/^.*currently displaying: image: /, "")
+      print
+      exit
+    }
+  ')"
+  if [ -z "$candidate" ]; then
+    candidate="$(printf '%s\n' "$query" | awk '
+      /currently displaying: image: / {
+        sub(/^.*currently displaying: image: /, "")
+        print
+        exit
+      }
+    ')"
+  fi
+  [ -f "$candidate" ] || return 1
+  realpath "$candidate"
+}
+
+start_slot() {
+  local slot unit
+  slot="$1"
+  unit="$(slot_unit "$slot")"
+  systemctl --user start "$unit"
+  for _attempt in $(seq 1 50); do
+    if slot_ready "$slot"; then
+      return 0
+    fi
+    sleep 0.05
+  done
+  return 1
+}
+
+stop_slot() {
+  systemctl --user stop "$(slot_unit "$1")" >/dev/null 2>&1 || true
+}
+
+set_slot_image() {
+  local slot namespace
+  slot="$1"
+  namespace="$(slot_namespace "$slot")"
+  if [ -n "$namespace" ]; then
+    awww img --namespace="$namespace" --resize crop \
+      --transition-type none "$resolved"
+  else
+    awww img --resize crop --transition-type none "$resolved"
+  fi
+}
+
+choose_active_slot() {
+  local preferred slot
+  preferred=""
+  if [ -r "$renderer_slot_file" ]; then
+    preferred="$(sed -n '1p' "$renderer_slot_file")"
+  fi
+  if { [ "$preferred" = "a" ] || [ "$preferred" = "b" ]; } && \
+     slot_ready "$preferred"; then
+    printf '%s\n' "$preferred"
+    return 0
+  fi
+  for slot in a b; do
+    if slot_ready "$slot"; then
+      printf '%s\n' "$slot"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if [ "${1:-}" = "--restore" ]; then
+  if [ -r "$state_file" ]; then
+    requested="$(sed -n '1p' "$state_file")"
+  else
+    requested="$default_wallpaper"
+  fi
+else
+  requested="${1:-$default_wallpaper}"
+fi
+
+if [ ! -f "$requested" ]; then
+  requested="$default_wallpaper"
+fi
+
+resolved="$(realpath "$requested")"
+wallpaper_root_resolved="$(realpath "$wallpaper_root")"
+case "$resolved" in
+  "$wallpaper_root_resolved"/*) ;;
+  *)
+    printf 'Refusing wallpaper outside %s: %s\n' \
+      "$wallpaper_root_resolved" "$resolved" >&2
+    exit 1
+    ;;
+esac
+
+"$root/scripts/sync-theme" --force --defer-reload "$resolved"
+
+active_slot="$(choose_active_slot || true)"
+active_wallpaper=""
+if [ -n "$active_slot" ]; then
+  active_wallpaper="$(displayed_for_slot "$active_slot" || true)"
+fi
+
+if [ "$active_wallpaper" = "$resolved" ]; then
+  printf '%s\n' "$active_slot" >"$renderer_slot_file"
+elif [ -z "$active_slot" ]; then
+  if ! start_slot a || ! set_slot_image a; then
+    printf 'Could not start the wallpaper renderer\n' >&2
+    exit 1
+  fi
+  printf '%s\n' a >"$renderer_slot_file"
+elif [ -z "$active_wallpaper" ]; then
+  # At login the no-cache bootstrap surface is intentionally unmapped. Map
+  # the restored image directly; there is no old wallpaper to crossfade from.
+  if ! set_slot_image "$active_slot"; then
+    printf 'Could not initialize the wallpaper renderer\n' >&2
+    exit 1
+  fi
+  printf '%s\n' "$active_slot" >"$renderer_slot_file"
+else
+  if [ "$active_slot" = "a" ]; then
+    next_slot="b"
+  else
+    next_slot="a"
+  fi
+
+  # Recreate the incoming surface so Hyprland animates its first mapped frame.
+  stop_slot "$next_slot"
+  if start_slot "$next_slot" && set_slot_image "$next_slot"; then
+    # The configured layer fade is 300 ms; keep the old image underneath until
+    # the new surface is fully opaque.
+    sleep 0.40
+    stop_slot "$active_slot"
+    printf '%s\n' "$next_slot" >"$renderer_slot_file"
+  else
+    # Preserve a working desktop if the second renderer fails. The active
+    # surface switches instantly instead of falling back to CPU animation.
+    stop_slot "$next_slot"
+    if ! set_slot_image "$active_slot"; then
+      printf 'Could not update the active wallpaper renderer\n' >&2
+      exit 1
+    fi
+    printf '%s\n' "$active_slot" >"$renderer_slot_file"
+  fi
+fi
+
+"$root/scripts/reload-theme"
+
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+  notify-send -a "Meridian" -i "$resolved" \
+    "Theme updated" "$(basename "$resolved")" >/dev/null 2>&1 || true
+fi

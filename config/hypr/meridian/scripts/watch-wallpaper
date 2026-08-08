@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+state_root="${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-meridian"
+state_file="$state_root/wallpaper"
+renderer_slot_file="$state_root/wallpaper-renderer-slot"
+renderer_lock_file="$state_root/wallpaper-renderer.lock"
+observed_file="$state_root/awww-observed"
+cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/awww"
+theme_output="${MERIDIAN_THEME_OUTPUT:-HDMI-A-1}"
+
+mkdir -p "$state_root"
+exec 8>"$renderer_lock_file"
+
+current_awww_wallpaper() {
+  local slot query candidate
+
+  slot=""
+  if [ -r "$renderer_slot_file" ]; then
+    slot="$(sed -n '1p' "$renderer_slot_file")"
+  fi
+  case "$slot" in
+    b) query="$(awww query --namespace=-meridian-b 2>/dev/null || true)" ;;
+    a) query="$(awww query 2>/dev/null || true)" ;;
+    *)
+      query="$(awww query 2>/dev/null || true)"
+      if [ -z "$query" ]; then
+        query="$(awww query --namespace=-meridian-b 2>/dev/null || true)"
+      fi
+      ;;
+  esac
+  candidate="$(printf '%s\n' "$query" | awk -v output="$theme_output" '
+    index($0, ": " output ": ") && /currently displaying: image: / {
+      sub(/^.*currently displaying: image: /, "")
+      print
+      exit
+    }
+  ')"
+
+  if [ -z "$candidate" ]; then
+    candidate="$(printf '%s\n' "$query" | awk '
+      /currently displaying: image: / {
+        sub(/^.*currently displaying: image: /, "")
+        print
+        exit
+      }
+    ')"
+  fi
+
+  [ -f "$candidate" ] || return 1
+  realpath "$candidate"
+}
+
+current_awww_cache() {
+  local candidate newest
+
+  newest=""
+  for candidate in "$cache_root"/*/"$theme_output"; do
+    [ -f "$candidate" ] || continue
+    if [ -z "$newest" ] || [ "$candidate" -nt "$newest" ]; then
+      newest="$candidate"
+    fi
+  done
+
+  if [ -z "$newest" ]; then
+    for candidate in "$cache_root"/*/*; do
+      [ -f "$candidate" ] || continue
+      if [ -z "$newest" ] || [ "$candidate" -nt "$newest" ]; then
+        newest="$candidate"
+      fi
+    done
+  fi
+
+  [ -n "$newest" ] || return 1
+  printf '%s\n' "$newest"
+}
+
+first_check=1
+while :; do
+  if ! flock -n 8; then
+    sleep 1
+    continue
+  fi
+
+  cache_file="$(current_awww_cache || true)"
+  if [ "$first_check" -eq 1 ] || [ -z "$cache_file" ] || \
+     [ ! -e "$observed_file" ] || [ "$cache_file" -nt "$observed_file" ]; then
+    first_check=0
+    displayed="$(current_awww_wallpaper || true)"
+    themed=""
+    if [ -r "$state_file" ]; then
+      themed="$(sed -n '1p' "$state_file")"
+    fi
+
+    sync_ok=1
+    if [ -n "$displayed" ] && [ "$displayed" != "$themed" ]; then
+      printf 'Synchronizing colors from %s\n' "$displayed"
+      if ! "$root/scripts/sync-theme" "$displayed"; then
+        printf 'Could not synchronize colors from %s\n' "$displayed" >&2
+        sync_ok=0
+      fi
+    fi
+
+    if [ "$sync_ok" -eq 1 ]; then
+      touch "$observed_file"
+    fi
+  fi
+
+  flock -u 8
+  sleep 1
+done

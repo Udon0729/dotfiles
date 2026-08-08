@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -eu
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+wallpaper_root="$HOME/Pictures/Wallpapers"
+niri_wallpaper="$("$root/scripts/niri-wallpaper-path" 2>/dev/null || true)"
+
+if [ -n "$niri_wallpaper" ]; then
+  niri_label="Niri Current · ${niri_wallpaper#"$wallpaper_root"/}"
+else
+  niri_label="Niri Current（未検出）"
+fi
+
+choice="$(printf '%s\n' \
+  "$niri_label" \
+  'Meridian Teal' \
+  'Concrete Calm' \
+  'Midnight Sea' \
+  '壁紙一覧…' \
+  '現在の壁紙から配色を再生成' |
+  rofi -no-config -dmenu -i -p 'Select Theme' \
+    -theme "$root/rofi/menu.rasi")" || exit 0
+
+case "$choice" in
+  "$niri_label")
+    [ -n "$niri_wallpaper" ] || exit 1
+    wallpaper="$niri_wallpaper"
+    ;;
+  'Meridian Teal')
+    wallpaper="$wallpaper_root/Meridian/meridian-teal.png"
+    ;;
+  'Concrete Calm')
+    wallpaper="$wallpaper_root/ML4W/minimal-beton-building.jpg"
+    ;;
+  'Midnight Sea')
+    wallpaper="$wallpaper_root/ML4W/midnight-reflections-moonlit-sea.jpg"
+    ;;
+  '壁紙一覧…')
+    exec "$root/scripts/wallpaper-menu"
+    ;;
+  '現在の壁紙から配色を再生成')
+    if [ -L "$root/current-wallpaper" ]; then
+      wallpaper="$(readlink -f "$root/current-wallpaper")"
+    else
+      wallpaper="$wallpaper_root/Meridian/meridian-teal.png"
+    fi
+    ;;
+  *) exit 0 ;;
+esac
+
+"$root/scripts/set-wallpaper" "$wallpaper"

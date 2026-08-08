@@ -1,0 +1,43 @@
+@import "../generated/rofi-colors.rasi"
+
+* {
+  font: "JetBrainsMono Nerd Font 11";
+  background-color: transparent;
+  text-color: @foreground;
+}
+window {
+  location: south;
+  anchor: south;
+  y-offset: -48px;
+  width: 420px;
+  border: 1px;
+  border-color: @outline;
+  border-radius: 13px;
+  background-color: @background;
+  padding: 10px;
+}
+mainbox { spacing: 8px; background-color: transparent; }
+inputbar {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background-color: @surface;
+  children: [ prompt, entry ];
+}
+prompt { background-color: transparent; text-color: @primary; }
+entry { background-color: transparent; text-color: @foreground; }
+listview {
+  lines: 6;
+  columns: 1;
+  spacing: 3px;
+  scrollbar: false;
+  background-color: transparent;
+}
+element {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background-color: transparent;
+}
+element normal.normal { background-color: transparent; text-color: @foreground; }
+element selected.normal { background-color: @selected; text-color: @selected-text; }
+element-icon { background-color: transparent; }
+element-text { background-color: transparent; }

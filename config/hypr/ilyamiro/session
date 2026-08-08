@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -eu
+
+target="hyprland-ilyamiro.target"
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/ilyamiro"
+fallback_wallpaper="$HOME/Pictures/Wallpapers/ML4W/explorer-robot.png"
+
+case "${1:-}" in
+  start)
+    export GTK_IM_MODULE=fcitx
+    export QT_IM_MODULE=fcitx
+    export XMODIFIERS=@im=fcitx
+    export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Hyprland}"
+    export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-Hyprland}"
+    export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+
+    configured_wallpaper_dir="$({
+      jq -r '.wallpaperDir // empty' \
+        "$HOME/.config/hypr/settings.json" 2>/dev/null || true
+    })"
+    if [ ! -d "$configured_wallpaper_dir" ]; then
+      configured_wallpaper_dir="${fallback_wallpaper%/*}"
+    fi
+    export WALLPAPER_DIR="$configured_wallpaper_dir"
+
+    current_wallpaper="$(
+      awww query 2>/dev/null |
+        sed -n 's/.*currently displaying: image: //p' |
+        head -n 1
+    )"
+    if [ ! -f "$current_wallpaper" ]; then
+      current_wallpaper="$fallback_wallpaper"
+    fi
+
+    systemctl --user import-environment \
+      DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
+      XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+      GTK_IM_MODULE QT_IM_MODULE XMODIFIERS WALLPAPER_DIR
+
+    if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+      dbus-update-activation-environment --systemd \
+        DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
+        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+        GTK_IM_MODULE QT_IM_MODULE XMODIFIERS
+    fi
+
+    systemctl --user daemon-reload
+    systemctl --user stop hyprland-meridian.target >/dev/null 2>&1 || true
+    systemctl --user stop 'app-org.fcitx.Fcitx5@autostart.service' \
+      >/dev/null 2>&1 || true
+
+    mkdir -p \
+      "$HOME/.cache/quickshell/wallpaper_picker" \
+      "$HOME/.local/state/quickshell/wallpaper_picker" \
+      "$HOME/.local/state/quickshell/network" \
+      "$HOME/.local/state/quickshell/volume"
+    if [ -f "$current_wallpaper" ]; then
+      cp --reflink=auto "$current_wallpaper" \
+        "$HOME/.cache/quickshell/wallpaper_picker/current_wallpaper.png"
+      matugen -c "$root/matugen/config.toml" --source-color-index 0 \
+        image "$current_wallpaper" >/dev/null 2>&1 || true
+    fi
+
+    systemctl --user start "$target"
+    for _attempt in $(seq 1 30); do
+      if awww query >/dev/null 2>&1; then
+        break
+      fi
+      sleep 0.1
+    done
+    if [ -f "$current_wallpaper" ]; then
+      awww img "$current_wallpaper" --transition-type fade \
+        --transition-duration 0.7 >/dev/null 2>&1 || true
+    fi
+    ;;
+
+  stop)
+    systemctl --user stop "$target" >/dev/null 2>&1 || true
+    ;;
+
+  *)
+    printf 'usage: %s {start|stop}\n' "$0" >&2
+    exit 2
+    ;;
+esac

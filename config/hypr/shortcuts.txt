@@ -1,0 +1,52 @@
+HYPRLAND SHORTCUTS
+==================
+
+この一覧を開く       Super + /
+閉じる               q（矢印/PageUp/PageDownでスクロール）
+
+起動・セッション
+----------------
+ターミナル           Super + Enter / Super + T
+アプリランチャー     Super + Space / Super + D
+テーマ選択           Super + ,
+壁紙選択             Super + W
+ディスプレイ設定     Super + Shift + M
+コントロールセンター Super + S
+画面ロック           Super + Shift + L
+Hyprlandを終了       Super + Shift + E
+
+ウィンドウ
+----------
+閉じる               Super + Q
+切り替える           Alt + Tab
+フォーカス移動       Super + 矢印 / Super + H J K L
+ウィンドウを移動     Super + Ctrl + 矢印 / Super + Ctrl + H J K L
+フルスクリーン       Super + F
+最大化               Super + Shift + F
+フロート切替         Super + V
+疑似タイル切替       Super + P
+マウスで移動         Super + 左ドラッグ
+マウスでサイズ変更   Super + 右ドラッグ
+幅を変更             Super + - / =
+高さを変更           Super + Shift + - / =
+
+ワークスペース・Overview
+------------------------
+ワークスペース移動   Super + 1〜0
+ウィンドウを送る     Super + Shift + 1〜0
+直前へ戻る           Super + Tab
+前後へ移動           Super + マウスホイール
+前後へスワイプ       タッチパッドの横3本指スワイプ
+Overview             Super + O
+Scratchpad表示       Super + `
+Scratchpadへ送る     Super + Shift + `
+
+Meridian・キャプチャ
+--------------------
+クリップボード       Super + Shift + C
+通知DND切替          Super + Shift + D
+電源メニュー         Super + Shift + P
+範囲スクリーンショット Super + Print
+全画面スクリーンショット Super + Shift + Print
+
+Plasma 6はSDDMのセッション一覧からいつでも選択できます。

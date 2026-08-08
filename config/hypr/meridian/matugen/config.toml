@@ -1,0 +1,33 @@
+[config]
+version_check = false
+fallback_color = "#70d9b9"
+prefer = "saturation"
+caching = true
+
+[templates.waybar]
+input_path = "./templates/waybar-colors.css"
+output_path = "../generated/waybar-colors.css"
+
+[templates.rofi]
+input_path = "./templates/rofi-colors.rasi"
+output_path = "../generated/rofi-colors.rasi"
+
+[templates.swaync]
+input_path = "./templates/swaync-colors.css"
+output_path = "../generated/swaync-colors.css"
+
+[templates.wlogout]
+input_path = "./templates/wlogout-colors.css"
+output_path = "../generated/wlogout-colors.css"
+
+[templates.kitty]
+input_path = "./templates/kitty-colors.conf"
+output_path = "../generated/kitty-colors.conf"
+
+[templates.hyprlock]
+input_path = "./templates/hyprlock-colors.conf"
+output_path = "../generated/hyprlock-colors.conf"
+
+[templates.palette]
+input_path = "./templates/palette.sh"
+output_path = "../generated/palette.sh"

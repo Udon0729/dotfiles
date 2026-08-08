@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
+wallpaper_root="$HOME/Pictures/Wallpapers"
+state_root="${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-meridian"
+favorites_file="$state_root/wallpaper-favorites"
+favorites_lock_file="$state_root/wallpaper-favorites.lock"
+
+declare -a wallpapers=()
+declare -A wallpaper_by_relative=()
+declare -A favorite_by_relative=()
+
+while IFS= read -r -d '' wallpaper; do
+  relative="${wallpaper#"$wallpaper_root"/}"
+  wallpapers+=("$wallpaper")
+  wallpaper_by_relative["$relative"]="$wallpaper"
+done < <(
+  find "$wallpaper_root" -type f \
+    \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \
+       -o -iname '*.webp' \) -print0 | sort -z
+)
+
+[ "${#wallpapers[@]}" -gt 0 ] || exit 0
+
+is_wallpaper() {
+  local relative="$1"
+  [[ -n "${wallpaper_by_relative["$relative"]+present}" ]]
+}
+
+is_favorite() {
+  local relative="$1"
+  [[ -n "${favorite_by_relative["$relative"]+present}" ]]
+}
+
+load_favorites() {
+  local relative
+  favorite_by_relative=()
+  [ -r "$favorites_file" ] || return 0
+
+  while IFS= read -r relative || [ -n "$relative" ]; do
+    [ -n "$relative" ] || continue
+    if is_wallpaper "$relative"; then
+      favorite_by_relative["$relative"]=1
+    fi
+  done <"$favorites_file"
+}
+
+write_favorites() {
+  local wallpaper relative temporary_file
+  mkdir -p "$state_root"
+  temporary_file="$(mktemp "$state_root/.wallpaper-favorites.XXXXXX")"
+
+  for wallpaper in "${wallpapers[@]}"; do
+    relative="${wallpaper#"$wallpaper_root"/}"
+    if is_favorite "$relative"; then
+      printf '%s\n' "$relative"
+    fi
+  done >"$temporary_file"
+
+  mv -f -- "$temporary_file" "$favorites_file"
+}
+
+toggle_favorite() {
+  local relative="$1"
+  mkdir -p "$state_root"
+  exec 9>"$favorites_lock_file"
+  flock 9
+
+  # Reload while locked so two open menus cannot overwrite each other.
+  load_favorites
+  if is_favorite "$relative"; then
+    unset 'favorite_by_relative[$relative]'
+  else
+    favorite_by_relative["$relative"]=1
+  fi
+  write_favorites
+
+  flock -u 9
+  exec 9>&-
+}
+
+emit_entry() {
+  local wallpaper="$1"
+  local relative display meta
+  relative="${wallpaper#"$wallpaper_root"/}"
+
+  if is_favorite "$relative"; then
+    display="★  $relative"
+    meta="favorite お気に入り"
+  else
+    display="$relative"
+    meta=""
+  fi
+
+  printf '%s\0icon\x1f%s\x1fdisplay\x1f%s\x1fmeta\x1f%s\n' \
+    "$relative" "$wallpaper" "$display" "$meta"
+}
+
+emit_wallpapers() {
+  local wallpaper relative
+
+  # Rofi preserves input order, so emit favorites before the full list.
+  for wallpaper in "${wallpapers[@]}"; do
+    relative="${wallpaper#"$wallpaper_root"/}"
+    if is_favorite "$relative"; then
+      emit_entry "$wallpaper"
+    fi
+  done
+  for wallpaper in "${wallpapers[@]}"; do
+    relative="${wallpaper#"$wallpaper_root"/}"
+    if ! is_favorite "$relative"; then
+      emit_entry "$wallpaper"
+    fi
+  done
+}
+
+load_favorites
+selected=""
+
+while :; do
+  rofi_options=(
+    -no-config
+    -dmenu
+    -i
+    -no-custom
+    -show-icons
+    -p 'Wallpaper  ·  Alt+S: ★'
+    -kb-custom-1 'Alt+s'
+    -theme "$root/rofi/wallpaper.rasi"
+  )
+  if [ -n "$selected" ]; then
+    rofi_options+=( -select "$selected" )
+  fi
+
+  set +e
+  choice="$(emit_wallpapers | rofi "${rofi_options[@]}")"
+  rofi_status=$?
+  set -e
+
+  case "$rofi_status" in
+    0)
+      if [ -n "$choice" ] && is_wallpaper "$choice"; then
+        exec "$root/scripts/set-wallpaper" \
+          "${wallpaper_by_relative["$choice"]}"
+      fi
+      exit 0
+      ;;
+    1)
+      exit 0
+      ;;
+    10)
+      if [ -n "$choice" ] && is_wallpaper "$choice"; then
+        toggle_favorite "$choice"
+        selected="$choice"
+      fi
+      ;;
+    *)
+      printf 'Rofi wallpaper menu failed with status %s\n' \
+        "$rofi_status" >&2
+      exit "$rofi_status"
+      ;;
+  esac
+done

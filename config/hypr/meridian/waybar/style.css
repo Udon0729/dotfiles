@@ -1,0 +1,112 @@
+@import url("../generated/waybar-colors.css");
+
+* {
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  font-family: "JetBrainsMono Nerd Font", "Noto Sans CJK JP", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+window#waybar {
+  background: alpha(@surface, 0.84);
+  color: @on_surface;
+  border: 1px solid alpha(@outline, 0.32);
+  border-radius: 13px;
+  box-shadow: 0 8px 26px alpha(black, 0.32);
+}
+
+window#waybar.meridian-aux {
+  border-radius: 11px;
+}
+
+#custom-nix,
+#temperature,
+#pulseaudio,
+#clock,
+#network,
+#battery,
+#tray,
+#custom-notifications,
+#custom-power {
+  padding: 0 11px;
+  margin: 5px 0;
+  color: @on_surface;
+}
+
+#custom-nix {
+  margin-left: 5px;
+  min-width: 25px;
+  color: @primary;
+  font-size: 18px;
+}
+
+#clock {
+  color: @primary;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+#workspaces {
+  margin: 5px 7px;
+  padding: 2px 4px;
+  background: alpha(@surface_container, 0.76);
+  border-radius: 10px;
+}
+
+#workspaces button {
+  min-width: 24px;
+  padding: 0 6px;
+  margin: 0 1px;
+  color: alpha(@on_surface, 0.54);
+  background: transparent;
+  border-radius: 8px;
+  transition: all 160ms ease;
+}
+
+#workspaces button:hover {
+  color: @on_surface;
+  background: alpha(@primary, 0.12);
+  box-shadow: none;
+  text-shadow: none;
+}
+
+#workspaces button.active {
+  min-width: 34px;
+  color: @on_primary;
+  background: @primary;
+}
+
+#workspaces button.urgent {
+  color: @on_error;
+  background: @error;
+}
+
+#network.disconnected,
+#pulseaudio.muted,
+#battery.warning {
+  color: @tertiary;
+}
+
+#battery.critical {
+  color: @error;
+}
+
+#custom-power {
+  min-width: 24px;
+  margin-right: 5px;
+  color: @primary;
+  font-size: 15px;
+}
+
+tooltip {
+  color: @on_surface;
+  background: alpha(@surface_container, 0.96);
+  border: 1px solid alpha(@outline, 0.38);
+  border-radius: 10px;
+}
+
+tooltip label {
+  padding: 7px 9px;
+}

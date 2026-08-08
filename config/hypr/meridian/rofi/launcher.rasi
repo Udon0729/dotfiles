@@ -1,0 +1,58 @@
+@import "../generated/rofi-colors.rasi"
+
+configuration {
+  modi: "drun,run";
+  show-icons: true;
+  display-drun: "Apps";
+  display-run: "Run";
+  drun-display-format: "{name}";
+  matching: "fuzzy";
+  sort: true;
+}
+
+* {
+  font: "JetBrainsMono Nerd Font 12";
+  background-color: transparent;
+  text-color: @foreground;
+}
+
+window {
+  width: 660px;
+  border: 1px;
+  border-color: @outline;
+  border-radius: 14px;
+  background-color: @background;
+  padding: 12px;
+}
+
+mainbox { spacing: 10px; background-color: transparent; }
+inputbar {
+  children: [ prompt, entry ];
+  padding: 12px 14px;
+  spacing: 12px;
+  border-radius: 10px;
+  background-color: @surface;
+}
+prompt { background-color: transparent; text-color: @primary; }
+entry {
+  background-color: transparent;
+  placeholder: "アプリを検索…";
+  text-color: @foreground;
+}
+listview {
+  lines: 8;
+  columns: 2;
+  spacing: 4px;
+  scrollbar: false;
+  background-color: transparent;
+}
+element {
+  padding: 10px 12px;
+  spacing: 12px;
+  border-radius: 9px;
+  background-color: transparent;
+}
+element normal.normal { background-color: transparent; text-color: @foreground; }
+element selected.normal { background-color: @selected; text-color: @selected-text; }
+element-icon { size: 24px; background-color: transparent; }
+element-text { vertical-align: 0.5; background-color: transparent; }

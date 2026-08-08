@@ -1,0 +1,6 @@
+// Applied only to applications spawned by the Niri session.
+// Plasma continues to use its existing Breeze/KDE configuration.
+environment {
+    GTK_THEME "Noctalia-Niri"
+    QT_QPA_PLATFORMTHEME "qt6ct"
+}

@@ -1,0 +1,30 @@
+{
+  "label": "shutdown",
+  "action": "systemctl poweroff",
+  "text": "Power off",
+  "keybind": "p"
+}
+{
+  "label": "reboot",
+  "action": "systemctl reboot",
+  "text": "Reboot",
+  "keybind": "r"
+}
+{
+  "label": "suspend",
+  "action": "systemctl suspend",
+  "text": "Suspend",
+  "keybind": "s"
+}
+{
+  "label": "logout",
+  "action": "hyprctl dispatch exit",
+  "text": "Log out",
+  "keybind": "e"
+}
+{
+  "label": "lock",
+  "action": "$HOME/.config/hypr/meridian/scripts/lock",
+  "text": "Lock",
+  "keybind": "l"
+}
