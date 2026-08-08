@@ -23,17 +23,52 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 
 ## 使い方
 
-システム再構築 (nixos/ を変更した場合):
-
-```sh
-sudo rsync -a --exclude='*backup*' --exclude='result' nixos/ /etc/nixos/
-sudo nixos-rebuild switch --flake /etc/nixos#nixos
-```
-
-ライブ設定を取り込み直す (GUI で弄った後):
+### ライブ設定を取り込み直す (GUI で弄った後)
 
 ```sh
 ./sync.sh   # その後 git add / commit
+```
+
+### 別の rice・設定を試す (ブランチ運用)
+
+- `main` = 今動いている構成。ブランチを切って試行し、戻すときは `main`
+- 重要: 実体はライブ側 (`~/.config/hypr` 等)。ブランチを切ったら
+  `./deploy.sh` で反映する
+- `deploy.sh` は上書き前に `~/.local/state/dotfiles-snapshots/` へ
+  自動スナップショットするため、いつでも `restore` で戻せる
+
+```sh
+git switch -c rice/hypr-next       # 実験開始
+# ... 編集、./sync.sh、コミット ...
+./deploy.sh hypr                   # ライブへ反映 (セッション再起動で確認)
+git switch main && ./deploy.sh     # 気に入らなければ丸ごと戻す
+```
+
+対象の絞り込み: `./deploy.sh hypr kitty`、`./deploy.sh nixos` (sudo)。
+nwg-displays / Noctalia 所有の生成ファイル (monitors.lua, monitor.kdl,
+noctalia.kdl) はデフォルトでライブ側を保持。`--force` で上書き可能。
+
+ロールバック:
+
+```sh
+./deploy.sh restore ~/.local/state/dotfiles-snapshots/<名前> [対象...]
+```
+
+### Hyprland プロファイル切替 (ブランチ不要、ツリー内)
+
+ilyamiro / meridian / noctalia は同じツリー内のプロファイルで、
+`shell_profile.lua` の 1 行で選択される:
+
+```sh
+./switch-profile.sh            # 現在値と一覧
+./switch-profile.sh meridian   # 切替 + deploy (セッション再起動で適用)
+```
+
+### システム再構築 (nixos/ を変更した場合)
+
+```sh
+./deploy.sh nixos              # /etc/nixos へ反映
+sudo nixos-rebuild switch --flake /etc/nixos#nixos
 ```
 
 ## 方針
