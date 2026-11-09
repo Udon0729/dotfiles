@@ -122,11 +122,12 @@ if [ "$scaler" = window ]; then
   exec wine "$exe"
 fi
 
-# ゲームの描画解像度。輝針城(th14)以降は起動時のダイアログで1280x960(推奨)を選べるため、
-# それを既定にする。旧作は640x480固定。
+# ゲームの描画解像度。神霊廟(th13)以降は1280x960のウィンドウを選べる
+# (th13はcustom.exe、th14以降は起動時のダイアログ)ため、それを既定にする。
+# 旧作は640x480固定。ゲーム側で小さい解像度を選んでも中央に表示されるだけで崩れない。
 if [ -z "${TOUHOU_RES:-}" ]; then
   num=$(printf '%s' "$exe" | sed -nE 's/^th0*([0-9]+).*/\1/ip')
-  if [ -n "$num" ] && [ "$num" -ge 14 ]; then TOUHOU_RES=1280x960; else TOUHOU_RES=640x480; fi
+  if [ -n "$num" ] && [ "$num" -ge 13 ]; then TOUHOU_RES=1280x960; else TOUHOU_RES=640x480; fi
 fi
 res=$TOUHOU_RES
 gw=${res%x*} gh=${res#*x}
