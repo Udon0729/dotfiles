@@ -24,5 +24,7 @@ for d in hypr niri kitty noctalia kanshi fcitx5 fontconfig gtk-3.0 gtk-4.0 \
 done
 
 cp "$HOME/.gtkrc-2.0" home/.gtkrc-2.0
+mkdir -p home/.local/bin
+cp "$HOME/.local/bin/touhou" home/.local/bin/touhou
 
 git status --short

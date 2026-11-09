@@ -41,6 +41,7 @@ in
   imports = [
     ./hardware-configuration.nix
     ./ilyamiro-shell.nix
+    ./games.nix
   ];
 
   # ---------------------------------------------------------------------------
@@ -290,6 +291,10 @@ in
     libnotify
     imagemagick
     kdePackages.polkit-kde-agent-1
+
+    # ローカルのexeインストーラーやSteamライブラリをまとめて管理するランチャー。
+    # Wineランナーはlutris自身が管理する。
+    lutris
 
     # 第11段階: Niriの標準ポータル経由で使う画面録画バックエンド。
     # KMS用の特権ラッパーは有効化せず、通常パッケージだけを導入する。

@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# 東方Project(旧作Windows版)共通ランチャー
+#
+#   touhou <ゲームのフォルダ> [実行ファイル名]
+#
+# - 共通Wineプレフィックス(日本語、フォント置換、DXVK)を自動で用意する
+# - DXVKのフレーム制限で60fpsに固定する(垂直同期依存の作品の倍速化を防ぐ)
+# - gamescopeで、ゲームの固定解像度を画面に収まる最大の整数倍へ拡大する
+#
+# 環境変数で調整できる項目:
+#   TOUHOU_RES=640x480     ゲーム側の描画解像度(th13以降を1280x960で動かす場合など)
+#   TOUHOU_FPS=60          フレーム制限(0で無効)
+#   TOUHOU_FILTER=nearest  拡大フィルター(nearest / linear / fsr / nis / pixel)
+#   TOUHOU_SCALER=gamescope  gamescope / window(拡大なしの通常ウィンドウ)
+#   TOUHOU_PREFIX=~/Games/prefix-touhou
+set -euo pipefail
+
+die() { echo "touhou: $*" >&2; exit 1; }
+
+# --- メニュー登録: touhou --add <ゲームのフォルダ> <表示名> ------------------------
+# アプリランチャーに出る .desktop 項目を作る。アイコンはexeから取り出す。
+if [ "${1:-}" = --add ]; then
+  [ $# -ge 3 ] || die "使い方: touhou --add <ゲームのフォルダ> <表示名>"
+  dir=$(realpath "$2") name=$3
+  id=$(basename "$dir" | tr -c 'A-Za-z0-9_-' '_' | sed 's/_*$//')
+  exe=$(cd "$dir" && find . -maxdepth 1 -iname '*.exe' -printf '%f\n' \
+    | grep -viE '^(custom|replayview|install|setup|uninstall|config|thcrap.*|vpatch)\.exe$' \
+    | sort | { grep -iE '^th[0-9]+' || cat; } | head -n1)
+  icon_dir=$HOME/.local/share/icons/touhou app_dir=$HOME/.local/share/applications
+  mkdir -p "$icon_dir" "$app_dir"
+  icon=applications-games
+  tmp=$(mktemp -d)
+  if [ -n "$exe" ] && wrestool -x -t 14 "$dir/$exe" -o "$tmp" 2>/dev/null \
+     && icotool -x -o "$tmp" "$tmp"/*.ico 2>/dev/null; then
+    best=$(ls -S "$tmp"/*.png 2>/dev/null | head -n1)
+    [ -n "$best" ] && cp -f "$best" "$icon_dir/$id.png" && icon=$icon_dir/$id.png
+  fi
+  rm -rf "$tmp"
+  cat > "$app_dir/touhou-$id.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=$name
+Comment=touhou ランチャー ($dir)
+Exec=$HOME/.local/bin/touhou "$dir"
+Icon=$icon
+Categories=Game;
+Terminal=false
+DESKTOP
+  echo "touhou: 登録しました: $app_dir/touhou-$id.desktop"
+  exit 0
+fi
+
+[ $# -ge 1 ] || die "使い方: touhou <ゲームのフォルダ> [実行ファイル名] / touhou --add <フォルダ> <表示名>"
+game_dir=$(realpath "$1")
+[ -d "$game_dir" ] || die "フォルダがありません: $game_dir"
+
+# --- 実行ファイルの決定 -------------------------------------------------------
+if [ $# -ge 2 ]; then
+  exe=$2
+else
+  mapfile -t exes < <(cd "$game_dir" && find . -maxdepth 1 -iname '*.exe' -printf '%f\n' \
+    | grep -viE '^(custom|replayview|install|setup|uninstall|config|thcrap.*|vpatch)\.exe$' | sort)
+  [ ${#exes[@]} -gt 0 ] || die "実行ファイルが見つかりません: $game_dir"
+  exe=$(printf '%s\n' "${exes[@]}" | grep -iE '^th[0-9]+' | head -n1 || true)
+  [ -n "$exe" ] || exe=${exes[0]}
+fi
+[ -f "$game_dir/$exe" ] || die "実行ファイルがありません: $game_dir/$exe"
+
+# --- 共通Wineプレフィックス --------------------------------------------------
+export WINEPREFIX=${TOUHOU_PREFIX:-$HOME/Games/prefix-touhou}
+export LANG=ja_JP.UTF-8 LC_ALL=ja_JP.UTF-8
+export WINEDEBUG=${WINEDEBUG:--all}
+
+if [ ! -f "$WINEPREFIX/system.reg" ]; then
+  echo "touhou: Wineプレフィックスを作成します: $WINEPREFIX"
+  wineboot -u >/dev/null 2>&1
+fi
+
+# プレフィックスの共通設定。内容を変えたら setup_rev を上げると既存プレフィックスにも再適用される。
+setup_rev=2
+marker="$WINEPREFIX/.touhou-setup"
+if [ "$(cat "$marker" 2>/dev/null)" != "$setup_rev" ]; then
+  reg=$(mktemp --suffix=.reg)
+  # - 旧作は文字をGDIで「ＭＳ ゴシック」指定で描く。寸法互換のIPAフォントへ置換する
+  #   (他のフォントだと行間の違いで文字が小さく描かれる)。
+  # - UseTakeFocus=N: gamescope内でWM_TAKE_FOCUSによるフォーカス移動が成立せず、
+  #   DirectInputがキー入力を受け取れなくなるのを防ぐ。
+  printf '%s\r\n' \
+    'Windows Registry Editor Version 5.00' '' \
+    '[HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements]' \
+    '"MS Gothic"="IPAGothic"' '"ＭＳ ゴシック"="IPAGothic"' \
+    '"MS PGothic"="IPAPGothic"' '"ＭＳ Ｐゴシック"="IPAPGothic"' \
+    '"MS UI Gothic"="IPAPGothic"' \
+    '"MS Mincho"="IPAMincho"' '"ＭＳ 明朝"="IPAMincho"' \
+    '"MS PMincho"="IPAPMincho"' '"ＭＳ Ｐ明朝"="IPAPMincho"' '' \
+    '[HKEY_CURRENT_USER\Software\Wine\X11 Driver]' \
+    '"UseTakeFocus"="N"' '' \
+    | { printf '\xff\xfe'; iconv -f UTF-8 -t UTF-16LE; } > "$reg"
+  wine regedit /S "$reg" >/dev/null 2>&1
+  wineserver -w
+  rm -f "$reg"
+  echo "$setup_rev" > "$marker"
+fi
+
+# DXVK(NixOSの /etc/dxvk)をプレフィックスへ配置する。更新時も追従させる。
+dxvk=/etc/dxvk
+[ -d "$dxvk/x32" ] || die "$dxvk がありません(/etc/nixos/games.nix を確認)"
+for pair in "x32:syswow64" "x64:system32"; do
+  src="$dxvk/${pair%%:*}" dst="$WINEPREFIX/drive_c/windows/${pair##*:}"
+  for dll in "$src"/*.dll; do
+    cmp -s "$dll" "$dst/$(basename "$dll")" || cp -f --no-preserve=mode "$dll" "$dst/"
+  done
+done
+export WINEDLLOVERRIDES="d3d8,d3d9,d3d10core,d3d11,dxgi=n,b"
+export DXVK_FRAME_RATE=${TOUHOU_FPS:-60}
+
+# --- 起動 ---------------------------------------------------------------------
+cd "$game_dir"
+scaler=${TOUHOU_SCALER:-gamescope}
+
+if [ "$scaler" = window ]; then
+  exec wine "$exe"
+fi
+
+# ゲームの描画解像度。輝針城(th14)以降は起動時のダイアログで1280x960(推奨)を選べるため、
+# それを既定にする。旧作は640x480固定。
+if [ -z "${TOUHOU_RES:-}" ]; then
+  num=$(printf '%s' "$exe" | sed -nE 's/^th0*([0-9]+).*/\1/ip')
+  if [ -n "$num" ] && [ "$num" -ge 14 ]; then TOUHOU_RES=1280x960; else TOUHOU_RES=640x480; fi
+fi
+res=$TOUHOU_RES
+gw=${res%x*} gh=${res#*x}
+
+# 現在フォーカス中のモニターの物理解像度
+read -r mw mh < <(hyprctl monitors -j | jq -r '(.[] | select(.focused)) // .[0] | "\(.width) \(.height)"')
+
+# gamescopeの窓は、起動経路によって全画面要求(-f)が反映されず、フォーカスも移らない。
+# 出現後にHyprland側から全画面(冪等な set)とフォーカスを指示する。
+(
+  for _ in $(seq 1 100); do
+    if hyprctl clients -j | jq -e '.[] | select(.class == "gamescope")' >/dev/null 2>&1; then
+      sleep 0.5
+      hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = 0, action = "set", window = "class:gamescope" })' >/dev/null 2>&1 || true
+      hyprctl dispatch 'hl.dsp.focus({ window = "class:gamescope" })' >/dev/null 2>&1 || true
+      break
+    fi
+    sleep 0.2
+  done
+) &
+
+exec gamescope -w "$gw" -h "$gh" -W "$mw" -H "$mh" -f \
+  -S integer -F "${TOUHOU_FILTER:-nearest}" \
+  -- wine "$exe"

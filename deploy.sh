@@ -91,6 +91,10 @@ for t in "${TARGETS[@]}"; do
       cp -p "$HOME/.gtkrc-2.0" "$SNAP_DIR/home/.gtkrc-2.0"
       cp -p "$REPO/home/.gtkrc-2.0" "$HOME/.gtkrc-2.0"
       echo "deployed ~/.gtkrc-2.0"
+      mkdir -p "$SNAP_DIR/home/.local/bin" "$HOME/.local/bin"
+      [ -f "$HOME/.local/bin/touhou" ] && cp -p "$HOME/.local/bin/touhou" "$SNAP_DIR/home/.local/bin/touhou"
+      cp -p "$REPO/home/.local/bin/touhou" "$HOME/.local/bin/touhou"
+      echo "deployed ~/.local/bin/touhou"
       ;;
     *)
       found=0
