@@ -1,0 +1,6 @@
+# Historical snapshots stay on disk as manual recovery references, but the
+# live NixOS configuration is represented by the committed canonical files.
+*.backup-*
+*backup-*
+result
+*~

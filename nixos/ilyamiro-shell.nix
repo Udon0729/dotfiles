@@ -34,6 +34,13 @@ let
     hyprland
     awww
     matugen
+    rofi
+    swaynotificationcenter
+    wlogout
+    hyprlock
+    hypridle
+    hyprsunset
+    kdePackages.kdialog
     libnotify
     xdg-utils
     nwg-displays
@@ -76,7 +83,14 @@ let
 
   quickshellServicePath = [ quickshellIlyamiro ] ++ quickshellRuntimePackages;
 
+  # Ukishima's launcher executes desktop entries by their command name. Include
+  # every declared system package only for the launcher service, so applications
+  # such as Firefox, Kitty, Spotify, and Zed resolve without broadening the
+  # PATH of the other compositor helper services.
+  quickshellLauncherPath = quickshellServicePath ++ config.environment.systemPackages;
+
   target = "hyprland-ilyamiro.target";
+  capsuleTarget = "hyprland-capsule.target";
 in
 {
   # Hyprland-only runtime dependencies selected from the reviewed repository.
@@ -110,6 +124,148 @@ in
       "hyprland-ilyamiro-polkit.service"
       "hyprland-ilyamiro-swayosd.service"
     ];
+  };
+
+  systemd.user.targets.hyprland-capsule = {
+    description = "Capsule Quickshell session services";
+    requires = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    wants = [
+      "hyprland-capsule-awww.service"
+      "hyprland-capsule-quickshell.service"
+      "hyprland-capsule-fcitx5.service"
+      "hyprland-capsule-cliphist-text.service"
+      "hyprland-capsule-cliphist-image.service"
+      "hyprland-capsule-hypridle.service"
+      "hyprland-capsule-polkit.service"
+    ];
+  };
+
+  systemd.user.services.hyprland-capsule-awww = {
+    description = "Capsule wallpaper daemon";
+    partOf = [ capsuleTarget ];
+    path = [ pkgs.awww ];
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.awww}/bin/awww-daemon --quiet";
+      Restart = "on-failure";
+      RestartSec = 1;
+    };
+  };
+
+  systemd.user.services.hyprland-capsule-quickshell = {
+    description = "Pinned Ukishima Dynamic Island shell";
+    partOf = [ capsuleTarget ];
+    path = quickshellLauncherPath;
+    after = [
+      "graphical-session.target"
+      "hyprland-capsule-awww.service"
+    ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart =
+        "${quickshellIlyamiro}/bin/quickshell -p %h/.local/share/quickshell/ukishima/shell.qml";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+  };
+
+  systemd.user.services.hyprland-capsule-fcitx5 = {
+    description = "Fcitx 5 with Mozc for the Capsule Hyprland profile";
+    partOf = [ capsuleTarget ];
+    after = [ "graphical-session.target" ];
+    environment = {
+      GTK_IM_MODULE = "fcitx";
+      QT_IM_MODULE = "fcitx";
+      XMODIFIERS = "@im=fcitx";
+    };
+    serviceConfig = {
+      Type = "exec";
+      ExecStart = "${config.i18n.inputMethod.package}/bin/fcitx5 --replace";
+      Restart = "on-failure";
+      RestartSec = 1;
+      TimeoutStopSec = 5;
+    };
+  };
+
+  systemd.user.services.hyprland-capsule-cliphist-text = {
+    description = "Capsule text clipboard history";
+    partOf = [ capsuleTarget ];
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart =
+        "${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${pkgs.cliphist}/bin/cliphist store";
+      Restart = "on-failure";
+      RestartSec = 1;
+    };
+  };
+
+  systemd.user.services.hyprland-capsule-cliphist-image = {
+    description = "Capsule image clipboard history";
+    partOf = [ capsuleTarget ];
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart =
+        "${pkgs.wl-clipboard}/bin/wl-paste --type image --watch ${pkgs.cliphist}/bin/cliphist store";
+      Restart = "on-failure";
+      RestartSec = 1;
+    };
+  };
+
+  systemd.user.services.hyprland-capsule-hypridle = {
+    description = "Capsule idle and lock manager";
+    partOf = [ capsuleTarget ];
+    path = quickshellServicePath;
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart =
+        "${pkgs.hypridle}/bin/hypridle --config %h/.config/hypr/capsule/hypridle.conf";
+      Restart = "on-failure";
+      RestartSec = 1;
+    };
+  };
+
+  systemd.user.services.hyprland-capsule-polkit = {
+    description = "Polkit agent for the Capsule Hyprland profile";
+    partOf = [ capsuleTarget ];
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart =
+        "${pkgs.kdePackages.polkit-kde-agent-1}/libexec/polkit-kde-authentication-agent-1";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+  };
+
+  systemd.user.services.hyprland-capsule-swaync = {
+    description = "Capsule notification center";
+    partOf = [ capsuleTarget ];
+    path = quickshellServicePath;
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart =
+        "${pkgs.swaynotificationcenter}/bin/swaync --skip-system-css --config %h/.config/hypr/capsule/swaync/config.json --style %h/.config/hypr/capsule/swaync/style.css";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+  };
+
+  systemd.user.services.hyprland-capsule-swayosd = {
+    description = "SwayOSD for the Capsule Hyprland profile";
+    partOf = [ capsuleTarget ];
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.swayosd}/bin/swayosd-server";
+      Restart = "on-failure";
+      RestartSec = 1;
+    };
   };
 
   systemd.user.services.hyprland-ilyamiro-awww = {

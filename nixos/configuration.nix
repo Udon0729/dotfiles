@@ -36,12 +36,28 @@ let
       ./patches/nwg-displays-niri-max-bpc.patch
     ];
   });
+
+  # Steamの実行ファイルをラップし、アプリランチャーと端末の両方で
+  # XWaylandの低解像度を避ける倍率を自動付与する。
+  steamScaled = pkgs.steam.overrideAttrs (oldAttrs: {
+    nativeBuildInputs = (oldAttrs.nativeBuildInputs or [ ]) ++ [
+      pkgs.makeWrapper
+    ];
+    buildCommand = (oldAttrs.buildCommand or "") + ''
+      rm "$out/bin/steam"
+      makeWrapper ${pkgs.steam}/bin/steam "$out/bin/steam" \
+        --add-flags "-forcedesktopscaling 1.5"
+    '';
+  });
 in
 {
   imports = [
     ./hardware-configuration.nix
     ./ilyamiro-shell.nix
+    ./performance.nix
     ./games.nix
+    ./remote-desktop.nix
+    ./computer-use.nix
   ];
 
   # ---------------------------------------------------------------------------
@@ -68,12 +84,23 @@ in
   boot.loader.efi.canTouchEfiVariables = true;
   boot.loader.grub.enable = false;
 
+  # Renoir(APU)はVRAMが1GBしかなく、埋まるとDellの4K@120Hz出力の走査バッファがGTT(システムメモリ)に
+  # 置かれ、表示がシステムメモリから直接読まれる(scatter-gather display)。読み出しが間に合わないと
+  # 画面が一瞬暗転するので、走査バッファを常にVRAMに置かせる。
+  # 確認: sudo cat /sys/kernel/debug/dri/1/amdgpu_dm_dtn_log の HUBP addr_hi が f4h(VRAM)のまま、0h(GTT)にならないこと。
+  boot.kernelParams = [ "amdgpu.sg_display=0" ];
+
   # ---------------------------------------------------------------------------
   # Network
   # ---------------------------------------------------------------------------
 
   networking.hostName = "nixos";
   networking.networkmanager.enable = true;
+
+  # LocalSendの近距離ファイル共有用ポート。firewallの有効/無効状態は
+  # 既存設定を維持し、有効化されている場合だけ受信を許可する。
+  networking.firewall.allowedTCPPorts = [ 53317 ];
+  networking.firewall.allowedUDPPorts = [ 53317 ];
 
   # ---------------------------------------------------------------------------
   # Locale / keyboard
@@ -146,7 +173,14 @@ in
       "video"
       "audio"
       "input"
+      "i2c"
     ];
+  };
+
+  # DDC/CI access to external monitors over I2C.
+  hardware.i2c = {
+    enable = true;
+    group = "i2c";
   };
 
   # wheelグループではsudo時にパスワードを要求しない
@@ -244,17 +278,47 @@ in
   # ---------------------------------------------------------------------------
 
   programs.firefox.enable = true;
+  programs.nix-ld.enable = true;
+  programs.tmux.enable = true;
+
+  # Steam本体、必要なudevルール、実行に必要な依存関係を宣言的に導入する。
+  # Steam側のUI倍率を指定する。XWaylandの描画面の高解像度化は
+  # ~/.config/hypr/hyprland.lua の xwayland.force_zero_scaling で行う。
+  programs.steam = {
+    enable = true;
+    package = steamScaled;
+  };
 
   environment.systemPackages = with pkgs; [
     git
     gh
+    fastfetch
+
+    # かわいいbash環境 (~/.bashrc と ~/.config/starship.toml で設定)
+    starship
+    blesh
+    eza
+    bat
+    fzf
+    zoxide
+    krabby   # ランダムなポケモンのドット絵 (pokemon テーマ)
+    neovim
     vim
     curl
     wget
     unzip
     zip
 
+    # SpotifyはNixOSの宣言的なシステムパッケージとして導入する。
+    spotify
+
     kitty
+    ghostty
+    zed-editor
+
+    # ローカルネットワーク上の端末間でファイルを共有するアプリ。
+    localsend
+
     nodejs
     crush
     # Niri限定の壁紙連動アプリテーマ。Plasmaは従来のBreeze設定を使う。
@@ -286,6 +350,7 @@ in
     cliphist
     playerctl
     brightnessctl
+    ddcutil
     pavucontrol
     networkmanagerapplet
     libnotify
@@ -308,6 +373,11 @@ in
     keyd
     # Codexだけは専用のnixpkgs inputから取得し、基幹システムを更新せず最新版へ追従する。
     codexPkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.codex
+    # Antigravity CLI (agy) も同じ最新nixpkgsから取得。unfreeのため allowUnfree 付きでimportする。
+    (import codexPkgs {
+      system = pkgs.stdenv.hostPlatform.system;
+      config.allowUnfree = true;
+    }).antigravity-cli
 
     uv
 

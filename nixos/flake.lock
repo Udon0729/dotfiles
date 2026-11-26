@@ -2,17 +2,37 @@
   "nodes": {
     "codexPkgs": {
       "locked": {
-        "lastModified": 1785553101,
-        "narHash": "sha256-ae9uWyMwq5YmKvCNq7qCEDzB4Spqg76J/TMRN5otHEY=",
+        "lastModified": 1795460065,
+        "narHash": "sha256-1psqNTIcFWNPtDWCOJMJFxjbo9fGS3ROWm3ucyMZs5E=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "62f407a812aab5e70d45aac5a2cc51d98d2917d8",
+        "rev": "658515812992f5867f211dc132b3ad154d26d5ac",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
         "ref": "master",
         "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixos-orca": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795454793,
+        "narHash": "sha256-r94Z41jCxe0B3TKILFJydkedFhAe21N7KnoWMkPMFjk=",
+        "owner": "Udon0729",
+        "repo": "nixos-orca",
+        "rev": "72edc5fb775e5d66ed58fe8ddf34233e91ffd16a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Udon0729",
+        "repo": "nixos-orca",
         "type": "github"
       }
     },
@@ -67,6 +87,7 @@
     "root": {
       "inputs": {
         "codexPkgs": "codexPkgs",
+        "nixos-orca": "nixos-orca",
         "nixpkgs": "nixpkgs",
         "noctalia": "noctalia"
       }
