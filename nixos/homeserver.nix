@@ -44,7 +44,7 @@ in
   services.ntfy-sh = {
     enable = true;
     settings = {
-      base-url = "http://nixos.taile5f4c7.ts.net:2586";
+      base-url = "https://nixos.taile5f4c7.ts.net:8443";
       listen-http = ":2586";
       behind-proxy = true;
       upstream-base-url = "https://ntfy.sh";

@@ -166,10 +166,12 @@
 
   <script>
     const host = location.hostname || "100.110.250.125";
+    const isHttps = location.protocol === "https:";
+    const proto = isHttps ? "https" : "http";
     const services = [
-      { title: "AdGuard Home", sub: "DNS / 広告遮断 (:3000)", url: `http://${host}:3000` },
-      { title: "Uptime Kuma", sub: "死活監視 (:3001)", url: `http://${host}:3001` },
-      { title: "ntfy", sub: "プッシュ通知 (:2586)", url: `http://${host}:2586` }
+      { title: "AdGuard Home", sub: isHttps ? "DNS / 広告遮断 (HTTPS :8444)" : "DNS / 広告遮断 (:3000)", url: `${proto}://${host}:${isHttps ? 8444 : 3000}` },
+      { title: "Uptime Kuma", sub: isHttps ? "死活監視 (HTTPS :8445)" : "死活監視 (:3001)", url: `${proto}://${host}:${isHttps ? 8445 : 3001}` },
+      { title: "ntfy", sub: isHttps ? "プッシュ通知 (HTTPS :8443)" : "プッシュ通知 (:2586)", url: `${proto}://${host}:${isHttps ? 8443 : 2586}` }
     ];
     document.getElementById("serviceLinks").innerHTML = services.map(s => `
       <a class="link-card" href="${s.url}" target="_blank" rel="noopener">
