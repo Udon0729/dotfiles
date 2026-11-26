@@ -58,6 +58,7 @@ in
     ./games.nix
     ./remote-desktop.nix
     ./computer-use.nix
+    ./homeserver.nix
   ];
 
   # ---------------------------------------------------------------------------

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NixOS Home Server</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181c24;
+      --border: #272d3a;
+      --text: #e6eaf2;
+      --muted: #8f9ab0;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --accent: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .links {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .link-card {
+      display: block;
+      text-decoration: none;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      transition: border-color 0.15s;
+    }
+    .link-card:hover { border-color: var(--accent); }
+    .link-title { font-weight: 600; font-size: 0.95rem; }
+    .link-sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .alerts {
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }
+    .alerts ul { margin: 6px 0 0 18px; padding: 0; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .card-title { font-weight: 700; font-size: 1rem; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .ok { color: var(--ok); background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.35); }
+    .warn { color: var(--warn); background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.35); }
+    .bad { color: var(--bad); background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.35); }
+    .muted-badge { color: var(--muted); background: rgba(143, 154, 176, 0.12); border-color: var(--border); }
+    .kv {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .kv-item {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .kv-label { font-size: 0.72rem; color: var(--muted); }
+    .kv-val { font-size: 0.95rem; font-weight: 600; }
+    .section-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin: 10px 0 6px;
+      font-weight: 600;
+    }
+    .bar-row { margin-bottom: 8px; font-size: 0.82rem; }
+    .bar-meta { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+    .bar-track {
+      height: 7px;
+      background: #242a36;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .svc-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .gpu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+      gap: 6px;
+    }
+    .gpu-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 0.76rem;
+    }
+    .gpu-idle { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.06); }
+    .btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>NixOS Home Server</h1>
+        <div class="meta" id="updated">読み込み中...</div>
+      </div>
+      <button class="btn" id="refreshBtn">更新</button>
+    </header>
+
+    <div class="links" id="serviceLinks"></div>
+    <div id="alertBox"></div>
+    <div class="card" id="localCard" style="margin-bottom: 14px;"></div>
+    <div class="grid" id="remoteGrid"></div>
+  </div>
+
+  <script>
+    const host = location.hostname || "100.110.250.125";
+    const services = [
+      { title: "AdGuard Home", sub: "DNS / 広告遮断 (:3000)", url: `http://${host}:3000` },
+      { title: "Uptime Kuma", sub: "死活監視 (:3001)", url: `http://${host}:3001` },
+      { title: "ntfy", sub: "プッシュ通知 (:2586)", url: `http://${host}:2586` }
+    ];
+    document.getElementById("serviceLinks").innerHTML = services.map(s => `
+      <a class="link-card" href="${s.url}" target="_blank" rel="noopener">
+        <div class="link-title">${s.title}</div>
+        <div class="link-sub">${s.sub}</div>
+      </a>
+    `).join("");
+
+    function pctColor(pct) {
+      if (pct >= 95) return "var(--bad)";
+      if (pct >= 85) return "var(--warn)";
+      return "var(--ok)";
+    }
+
+    function fmtUptime(sec) {
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return d > 0 ? `${d}日 ${h}時間` : `${h}時間 ${m}分`;
+    }
+
+    function diskBar(d) {
+      const total = d.total_gb >= 1000 ? `${(d.total_gb / 1024).toFixed(1)} TB` : `${d.total_gb} GB`;
+      const free = d.free_gb >= 1000 ? `${(d.free_gb / 1024).toFixed(1)} TB` : `${d.free_gb} GB`;
+      return `
+        <div class="bar-row">
+          <div class="bar-meta">
+            <span>${d.path}</span>
+            <span class="meta">空き ${free} / ${total} (${d.used_pct}%)</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${Math.min(100, d.used_pct)}%; background:${pctColor(d.used_pct)};"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function load() {
+      try {
+        const res = await fetch("/status.json?_=" + Date.now());
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        document.getElementById("updated").textContent = `最終更新: ${data.updated_at}（5分ごと自動取得）`;
+
+        const alertBox = document.getElementById("alertBox");
+        if (data.alerts && data.alerts.length > 0) {
+          alertBox.innerHTML = `<div class="alerts"><strong>検知中のアラート (${data.alerts.length})</strong><ul>${data.alerts.map(a => `<li>${a}</li>`).join("")}</ul></div>`;
+        } else {
+          alertBox.innerHTML = "";
+        }
+
+        const l = data.local;
+        const svcHtml = Object.entries(l.services || {}).map(([k, v]) => {
+          const cls = v === "active" ? "ok" : "bad";
+          return `<span class="badge ${cls}">${k}: ${v}</span>`;
+        }).join("");
+        document.getElementById("localCard").innerHTML = `
+          <div class="card-head">
+            <div class="card-title">nixos（自宅サーバー本体）</div>
+            <span class="meta">稼働 ${fmtUptime(l.uptime_sec)} / load ${(l.loadavg || []).join(" ")}</span>
+          </div>
+          <div class="kv">
+            <div class="kv-item"><div class="kv-label">CPU温度 / 電力</div><div class="kv-val">${l.cpu_temp_c ?? "-"}°C / ${l.power_w ?? "-"}W</div></div>
+            <div class="kv-item"><div class="kv-label">メモリ</div><div class="kv-val">${l.memory.used_gb} / ${l.memory.total_gb} GB (${l.memory.used_pct}%)</div></div>
+            <div class="kv-item"><div class="kv-label">SSD空き (/)</div><div class="kv-val">${l.disk.free_gb} GB (${l.disk.used_pct}%)</div></div>
+          </div>
+          ${diskBar(l.disk)}
+          <div class="section-label">常駐サービス</div>
+          <div class="svc-list">${svcHtml}</div>
+        `;
+
+        document.getElementById("remoteGrid").innerHTML = (data.remotes || []).map(r => {
+          if (!r.reachable) {
+            return `
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-title">${r.name}</div>
+                  <span class="badge bad">SSH 不可</span>
+                </div>
+                <div class="meta">${r.error || "接続失敗"}</div>
+              </div>
+            `;
+          }
+          const orcaBadge = r.orca === "up"
+            ? `<span class="badge ok">Orca up</span>`
+            : r.orca === "down"
+              ? `<span class="badge bad">Orca down</span>`
+              : `<span class="badge muted-badge">Orca 対象外</span>`;
+          const gpuHeader = r.gpus_total > 0
+            ? `<div class="section-label">GPU（空き ${r.gpus_idle} / ${r.gpus_total}）</div>`
+            : "";
+          const gpuHtml = r.gpus_total > 0
+            ? `<div class="gpu-grid">${r.gpus.map(g => {
+                const usedGb = (g.mem_used_mib / 1024).toFixed(1);
+                const totGb = (g.mem_total_mib / 1024).toFixed(0);
+                return `<div class="gpu-box ${g.idle ? "gpu-idle" : ""}">
+                  <div><strong>#${g.index}</strong> ${g.idle ? "空き" : `${g.util_pct}%`}</div>
+                  <div class="meta">${usedGb}/${totGb} GiB · ${g.temp_c}°C</div>
+                </div>`;
+              }).join("")}</div>`
+            : "";
+          return `
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">${r.name}</div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  ${orcaBadge}
+                  <span class="badge ok">SSH OK</span>
+                </div>
+              </div>
+              <div class="section-label">ディスク</div>
+              ${(r.disks || []).map(diskBar).join("")}
+              ${gpuHeader}
+              ${gpuHtml}
+            </div>
+          `;
+        }).join("");
+      } catch (e) {
+        document.getElementById("updated").textContent = `読み込みエラー: ${e.message}`;
+      }
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", load);
+    load();
+    setInterval(load, 30000);
+  </script>
+</body>
+</html>
