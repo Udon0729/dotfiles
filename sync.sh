@@ -15,8 +15,12 @@ RSYNC=(rsync -a
 
 mkdir -p nixos config home
 
-# /etc/nixos is root-owned; reading it needs sudo.
-sudo rsync -a --exclude='*backup*' --exclude='result' /etc/nixos/ nixos/
+# /etc/nixos is root-owned; reading it needs sudo. /etc/nixos is its own git
+# repository, so leave its .git out (it would nest a repo inside nixos/), and
+# write the copies as the invoking user rather than root.
+sudo rsync -rlpt --chown="$(id -u):$(id -g)" \
+  --exclude='.git' --exclude='*backup*' --exclude='result' \
+  /etc/nixos/ nixos/
 
 for d in hypr niri kitty noctalia kanshi fcitx5 fontconfig gtk-3.0 gtk-4.0 \
          qt6ct easyeffects environment.d; do
