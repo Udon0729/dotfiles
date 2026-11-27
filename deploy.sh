@@ -32,6 +32,11 @@ EXCLUDE_USER=(--exclude='*backup*' --exclude='*.bak' --exclude='.pre-*'
   --exclude='cached_layouts' --exclude='*.log' --exclude='*.qmlc'
   --exclude='easyeffectsrc')
 
+# /etc/nixos is its own git repository and holds backups and a result link
+# that the repo does not track. --delete must never touch them, and files
+# written there stay root-owned.
+EXCLUDE_NIXOS=(--exclude='.git' --exclude='*backup*' --exclude='result')
+
 FORCE=0
 RESTORE=""
 TARGETS=()
@@ -55,7 +60,7 @@ if [ -n "$RESTORE" ]; then
   for t in "${TARGETS[@]}"; do
     if [ "$t" = nixos ]; then
       [ -d "$SNAP/nixos" ] || { echo "no nixos in snapshot" >&2; exit 1; }
-      sudo rsync -a --delete --exclude='*backup*' --exclude='result' \
+      sudo rsync -rlpt --delete --chown=root:root "${EXCLUDE_NIXOS[@]}" \
         "$SNAP/nixos/" /etc/nixos/
       echo "restored /etc/nixos from $SNAP (run nixos-rebuild switch)"
     else
@@ -78,10 +83,9 @@ for t in "${TARGETS[@]}"; do
   case "$t" in
     nixos)
       mkdir -p "$SNAP_DIR/nixos"
-      sudo rsync -a --exclude='*backup*' --exclude='result' \
+      sudo rsync -rlpt --chown="$(id -u):$(id -g)" "${EXCLUDE_NIXOS[@]}" \
         /etc/nixos/ "$SNAP_DIR/nixos/"
-      sudo chown -R "$(id -u):$(id -g)" "$SNAP_DIR/nixos"
-      sudo rsync -a --delete --exclude='*backup*' --exclude='result' \
+      sudo rsync -rlpt --delete --chown=root:root "${EXCLUDE_NIXOS[@]}" \
         "$REPO/nixos/" /etc/nixos/
       echo "deployed /etc/nixos (snapshot: $SNAP_DIR/nixos)"
       echo "  rebuild with: sudo nixos-rebuild switch --flake /etc/nixos#nixos"
