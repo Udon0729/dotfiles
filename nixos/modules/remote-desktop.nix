@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ pkgs, lib, inputs, ... }:
 
 let
   # 配信中はHyprlandの仮想モニター(headless)を作ってそれだけを配信する。
@@ -123,6 +123,9 @@ in
   # 外出先・別Wi-Fi・Macのテザリングからは Tailscale 経由で接続する。
   # 初回のみ `sudo tailscale up` でログインが必要。
   services.tailscale.enable = true;
+  # Tailscale だけ新しい nixpkgs から取る (1.106.4)。本体 nixpkgs の固定はそのまま。
+  services.tailscale.package =
+    inputs.tailscalePkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.tailscale;
 
   # 外出先でHyprlandが落ちる/ログアウトするとSDDMのログイン画面になり、Moonlightからは
   # パスワードを打てず復帰できない。SDDM起動時はHyprlandへ自動ログインさせる

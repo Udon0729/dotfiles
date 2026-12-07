@@ -33,34 +33,11 @@ let
   # OFFならmax-bpc 8、ONならmax-bpc 10としてmonitor.kdlへ書き出す。
   nwgDisplaysNiriBpc = pkgs.nwg-displays.overrideAttrs (oldAttrs: {
     patches = (oldAttrs.patches or [ ]) ++ [
-      ./patches/nwg-displays-niri-max-bpc.patch
+      ../patches/nwg-displays-niri-max-bpc.patch
     ];
-  });
-
-  # Steamの実行ファイルをラップし、アプリランチャーと端末の両方で
-  # XWaylandの低解像度を避ける倍率を自動付与する。
-  steamScaled = pkgs.steam.overrideAttrs (oldAttrs: {
-    nativeBuildInputs = (oldAttrs.nativeBuildInputs or [ ]) ++ [
-      pkgs.makeWrapper
-    ];
-    buildCommand = (oldAttrs.buildCommand or "") + ''
-      rm "$out/bin/steam"
-      makeWrapper ${pkgs.steam}/bin/steam "$out/bin/steam" \
-        --add-flags "-forcedesktopscaling 1.5"
-    '';
   });
 in
 {
-  imports = [
-    ./hardware-configuration.nix
-    ./ilyamiro-shell.nix
-    ./performance.nix
-    ./games.nix
-    ./remote-desktop.nix
-    ./computer-use.nix
-    ./homeserver.nix
-  ];
-
   # ---------------------------------------------------------------------------
   # Nix
   # ---------------------------------------------------------------------------
@@ -74,7 +51,7 @@ in
 
   # ---------------------------------------------------------------------------
   # Boot loader
-  # このPCはUEFI + systemd-bootであることをbootctlで確認済み。
+  # UEFI + systemd-boot 前提。BIOS/GRUBの機体ではホスト側で上書きする。
   # ---------------------------------------------------------------------------
 
   boot.loader.systemd-boot = {
@@ -85,17 +62,10 @@ in
   boot.loader.efi.canTouchEfiVariables = true;
   boot.loader.grub.enable = false;
 
-  # Renoir(APU)はVRAMが1GBしかなく、埋まるとDellの4K@120Hz出力の走査バッファがGTT(システムメモリ)に
-  # 置かれ、表示がシステムメモリから直接読まれる(scatter-gather display)。読み出しが間に合わないと
-  # 画面が一瞬暗転するので、走査バッファを常にVRAMに置かせる。
-  # 確認: sudo cat /sys/kernel/debug/dri/1/amdgpu_dm_dtn_log の HUBP addr_hi が f4h(VRAM)のまま、0h(GTT)にならないこと。
-  boot.kernelParams = [ "amdgpu.sg_display=0" ];
-
   # ---------------------------------------------------------------------------
   # Network
   # ---------------------------------------------------------------------------
 
-  networking.hostName = "nixos";
   networking.networkmanager.enable = true;
 
   # LocalSendの近距離ファイル共有用ポート。firewallの有効/無効状態は
@@ -120,7 +90,8 @@ in
     ];
   };
 
-  # Plasmaとfcitx5はUS配列を基準にし、JISキーボードだけkeydで変換する。
+  # Plasmaとfcitx5はUS配列を基準にし、JISキーボードだけkeydで変換する
+  # (変換は jis-keyboard.nix、対象キーボードは各ホストで指定)。
   console.keyMap = "us";
 
   services.xserver = {
@@ -129,33 +100,6 @@ in
     xkb = {
       layout = "us";
       variant = "";
-    };
-  };
-
-  services.keyd = {
-    enable = true;
-
-    keyboards.jis = {
-      # 現在接続中のUSB-PS/2変換アダプターをJISキーボードとして扱う。
-      ids = [ "0b39:0001:e4fc7fc2" ];
-
-      settings.global.default_layout = "jp";
-
-      extraConfig = ''
-        ${builtins.readFile "${pkgs.keyd}/share/keyd/layouts/jp"}
-
-        [jp]
-        # JISの半角/全角キーでfcitx5を切り替える。
-        grave = C-space
-
-        # JIS固有の「ろ」「￥」キーをUS基準の出力へ変換する。
-        ro = \
-        yen = \
-
-        [jp_shift]
-        ro = _
-        yen = |
-      '';
     };
   };
 
@@ -282,14 +226,6 @@ in
   programs.nix-ld.enable = true;
   programs.tmux.enable = true;
 
-  # Steam本体、必要なudevルール、実行に必要な依存関係を宣言的に導入する。
-  # Steam側のUI倍率を指定する。XWaylandの描画面の高解像度化は
-  # ~/.config/hypr/hyprland.lua の xwayland.force_zero_scaling で行う。
-  programs.steam = {
-    enable = true;
-    package = steamScaled;
-  };
-
   environment.systemPackages = with pkgs; [
     git
     gh
@@ -404,10 +340,4 @@ in
     nerd-fonts.jetbrains-mono
   ];
 
-  # ---------------------------------------------------------------------------
-  # System version
-  # 現在の構成で使用していた値を維持する。
-  # ---------------------------------------------------------------------------
-
-  system.stateVersion = "26.05";
 }

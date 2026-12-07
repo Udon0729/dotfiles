@@ -7,13 +7,51 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 
 | パス | 実体 | 管理対象 |
 |---|---|---|
-| `nixos/` | `/etc/nixos` のコピー | flake, configuration.nix, ilyamiro-shell.nix, patches/ |
+| `nixos/` | `/etc/nixos` のコピー | flake (下の「NixOS 構成」を参照) |
 | `config/hypr/` | `~/.config/hypr` | Hyprland rice (Lua + Quickshell)。現在アクティブなプロファイルは `ilyamiro.lua` |
 | `config/niri/` | `~/.config/niri` | Niri + Noctalia v5 (cfg/*.kdl 分割構成) |
 | `config/noctalia/` | `~/.config/noctalia` | Noctalia シェル本体設定 |
 | `config/kitty/` | `~/.config/kitty` | 端末テーマ (transparency include) |
 | `config/` その他 | `~/.config/*` | kanshi, fcitx5, fontconfig, gtk-3.0/4.0, qt6ct, easyeffects の EQ プリセット, environment.d |
 | `home/.gtkrc-2.0` | `~/.gtkrc-2.0` | GTK2 テーマ |
+
+## NixOS 構成
+
+| パス | 内容 |
+|---|---|
+| `nixos/flake.nix` | 入力のピン留めとホスト一覧 (`hosts = [ ... ]`) |
+| `nixos/modules/` | 全ホスト共通のデスクトップ構成。`default.nix` が共通セットを import する |
+| `nixos/modules/remote-desktop.nix` | オプトイン: Tailscale SSH、wayvnc、Sunshine、Hyprland 自動ログイン |
+| `nixos/hosts/nixos/` | この PC 固有: ハードウェア、性能調整、ホームサーバー、JIS キーボード ID、Steam 倍率 |
+| `nixos/hosts/_template/` | 新しいホストのひな形 (デスクトップのみ) |
+| `nixos/patches/` | パッケージへ当てるパッチ |
+
+機体ごとに変わる値はホスト側で指定する:
+
+- `my.jisKeyboardIds` — JIS として扱うキーボードの keyd ID。空なら keyd は無効
+- `my.steamDesktopScaling` — Steam の UI 倍率。未指定なら素の Steam
+
+### 新しいPCを追加する
+
+新しい PC に NixOS を最小構成でインストールした後、その PC 上で:
+
+```sh
+nix-shell -p git gh
+gh auth login                                  # private リポジトリのため
+git clone https://github.com/Udon0729/dotfiles ~/dotfiles
+cd ~/dotfiles/nixos
+cp -r hosts/_template hosts/<ホスト名>
+cp /etc/nixos/hardware-configuration.nix hosts/<ホスト名>/
+# hosts/<ホスト名>/default.nix の hostName と stateVersion を埋める
+#   (stateVersion はインストーラーが作った /etc/nixos/configuration.nix の値)
+# flake.nix の hosts に "<ホスト名>" を足す
+git add -A
+sudo nixos-rebuild boot --flake .#<ホスト名>   # 再起動後に有効になる
+```
+
+その後 `./deploy.sh` でユーザー設定 (`~/.config`) を反映する。モニター構成
+(`hypr/monitors.lua`, `niri/monitor.kdl`, kanshi) は機体ごとに作り直す。
+API キーなどの `.env` は追跡していないので手で置く。
 
 ## セッション構成
 
@@ -68,7 +106,7 @@ ilyamiro / meridian / noctalia は同じツリー内のプロファイルで、
 
 ```sh
 ./deploy.sh nixos              # /etc/nixos へ反映
-sudo nixos-rebuild switch --flake /etc/nixos#nixos
+sudo nixos-rebuild switch --flake /etc/nixos   # ホスト名で構成が選ばれる
 ```
 
 ## 方針
