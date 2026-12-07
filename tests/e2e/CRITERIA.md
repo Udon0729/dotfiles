@@ -7,7 +7,10 @@
 ## 前提 (テストが用意するもの)
 
 - VM: QEMU/KVM、UEFI、空のディスク 1 台。インストール直後の最小構成の NixOS
-  が入っている (ユーザー `munaoka`、sshd、git なし、flakes 未設定)。
+  が入っている (sshd、git なし、flakes 未設定)。
+- VM のユーザー名とホスト名は、今の機体の値 (`munaoka` / `nixos`) とは
+  **違う名前** にする (既定は `tester` / `e2evm`)。以下の `<ユーザー>` と
+  `~` はその VM のユーザーを指す。
 - VM に入れる秘密はすべてテスト用のダミー。本物の鍵・トークンは使わない。
   1Password などの外部の保管庫は、ダミーの値を返す代役に置き換える。
 - テスト対象のコミットを写したリポジトリ。ホスト定義は README の手順どおり
@@ -43,7 +46,7 @@
 | B4 | 失敗した system ユニットが無い (`systemctl --failed` が空) |
 | B5 | Hyprland セッションが選べる: `/run/current-system/sw/share/wayland-sessions/hyprland.desktop` があり、`display-manager.service` が active |
 | B6 | 選んだシェル (ひな形の既定 = capsule / Ukishima) の実行ファイル `quickshell` が PATH にある |
-| B7 | ユーザー `munaoka` が存在し、`wheel` に属し、ログインできるパスワードを持つ (`/etc/shadow` のハッシュが空でもロックでもない) |
+| B7 | ユーザー `<ユーザー>` が存在し、`wheel` に属し、ログインできるパスワードを持つ (`/etc/shadow` のハッシュが空でもロックでもない) |
 
 ### C. ユーザー設定
 
@@ -56,7 +59,7 @@
 | C3 | `config/` のほかの全ディレクトリも同様に `~/.config/<名前>/` と一致する |
 | C4 | 選んだシェルの設定: `share/quickshell/ukishima/` の全ファイルが `~/.local/share/quickshell/ukishima/` と一致し、`state/` の全ファイルが `~/.local/state/` にある |
 | C5 | `home/` の全ファイルが `~/` の同じ相対パスにあり内容が一致する。`home/.local/bin/` のものは実行可能 |
-| C6 | 上のファイルはすべて `munaoka` が読める。`~/.config/hypr/hyprland.lua` は `munaoka` が書き換えられる (ライスを手で直せる) |
+| C6 | 上のファイルはすべて `<ユーザー>` が読める。`~/.config/hypr/hyprland.lua` は `<ユーザー>` が書き換えられる (ライスを手で直せる) |
 
 ### D. 秘密 (ダミー)
 
@@ -67,8 +70,8 @@
 | ID | 基準 |
 |---|---|
 | D1 | 5 つすべてがあり、内容がダミーの原本と一致する |
-| D2 | すべて所有者 `munaoka`。`id_ed25519` と `.env` は 0600、ほかは group/other に書き込み権限が無い。`~/.ssh` は `munaoka` 所有の 0700 |
-| D3 | `munaoka` として `ssh-keygen -y -f ~/.ssh/id_ed25519` が通り、`.pub` と一致する (ssh が権限を受け入れる) |
+| D2 | すべて所有者 `<ユーザー>`。`id_ed25519` と `.env` は 0600、ほかは group/other に書き込み権限が無い。`~/.ssh` は `<ユーザー>` 所有の 0700 |
+| D3 | `<ユーザー>` として `ssh-keygen -y -f ~/.ssh/id_ed25519` が通り、`.pub` と一致する (ssh が権限を受け入れる) |
 | D4 | ダミーの秘密の平文が `/nix/store` に無い |
 | D5 | 復号用の鍵をディスクに置く方式なら、そのファイルは root 所有で group/other から読めない |
 
@@ -77,6 +80,15 @@
 | ID | 基準 |
 |---|---|
 | E1 | 引き継いだ機体の上で、README に書かれた更新コマンド (構成の再適用) が終了コード 0 で通り、その後も B2・C1・D1 が成り立つ |
+
+### F. 名前に依存しない
+
+| ID | 基準 |
+|---|---|
+| F1 | 上の全項目を、ユーザー名もホスト名も今の機体と違う VM で満たす (A〜E がすべて PASS のときだけ PASS) |
+| F2 | テスト対象のコミットで、`nixos/hosts/<名前>/` と `machines/<名前>/` の外に、ユーザー名 `munaoka` の直書きが無い (`git grep -n munaoka`) |
+| F3 | 同じく、ホスト名 `nixos` を前提にした記述が無い: `ASSET_HOST=nixos`、`hosts/nixos`、`machines/nixos`、`#nixos`、`nixosConfigurations.nixos` |
+| F4 | 再起動後の VM のホームと `/etc` に、`munaoka` を含むパスへのリンクや設定値が無い (`~/.config`、`~/.local`、`~/.ssh`、`/etc` を検索) |
 
 ## 記録
 
