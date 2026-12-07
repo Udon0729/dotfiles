@@ -9,7 +9,9 @@
 - VM: QEMU/KVM、UEFI、空のディスク 1 台。インストール直後の最小構成の NixOS
   が入っている (sshd、git なし、flakes 未設定)。
 - VM のユーザー名とホスト名は、今の機体の値 (`munaoka` / `nixos`) とは
-  **違う名前** にする (既定は `tester` / `e2evm`)。以下の `<ユーザー>` と
+  **違う名前** で、**リポジトリのどこにも登録していない** ものにする (既定は
+  `tester` / `e2evm`)。合格には、少なくとも 2 通りの組み合わせで全項目が
+  通ることが要る。以下の `<ユーザー>` と
   `~` はその VM のユーザーを指す。
 - VM に入れる秘密はすべてテスト用のダミー。本物の鍵・トークンは使わない。
   1Password などの外部の保管庫は、ダミーの値を返す代役に置き換える。
@@ -86,7 +88,7 @@
 | ID | 基準 |
 |---|---|
 | F1 | 上の全項目を、ユーザー名もホスト名も今の機体と違う VM で満たす (A〜E がすべて PASS のときだけ PASS) |
-| F2 | テスト対象のコミットで、`nixos/hosts/<名前>/` と `machines/<名前>/` の外に、ユーザー名 `munaoka` の直書きが無い (`git grep -n munaoka`) |
+| F2 | テスト対象のコミットで、`nixos/hosts/<名前>/` と `machines/<名前>/` の外に (この検査自身が探す文字列を書いている `tests/e2e/` を除く)、ユーザー名 `munaoka` の直書きが無い (`git grep -n munaoka`) |
 | F3 | 同じく、ホスト名 `nixos` を前提にした記述が無い: `ASSET_HOST=nixos`、`hosts/nixos`、`machines/nixos`、`#nixos`、`nixosConfigurations.nixos` |
 | F4 | 再起動後の VM のホームと `/etc` に、`munaoka` を含むパスへのリンクや設定値が無い (`~/.config`、`~/.local`、`~/.ssh`、`/etc` を検索) |
 

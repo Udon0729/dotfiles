@@ -21,3 +21,18 @@ result
 key.txt
 *age-key*
 *.pre-sops
+
+# Per-machine files inside config/: links into machines/<hostname>/ or
+# local placeholders, made when the configuration is activated
+# (nixos/modules/home.nix). The tracked copies live under machines/.
+/config/hypr/monitors.lua
+/config/hypr/monitors.conf
+/config/hypr/workspaces.conf
+
+# Large assets that sit next to tracked files (see fetch-assets.sh)
+/share/qylock-trial/repo
+/share/qylock-trial/astronaut
+/share/qylock-trial/*.png
+
+# Files Home Manager moved aside when it first linked a directory
+*.pre-hm

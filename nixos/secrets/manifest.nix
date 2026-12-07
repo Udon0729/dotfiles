@@ -25,7 +25,7 @@
   # 天気ウィジェットの OpenWeather API キー。
   weather_env = { home = ".config/hypr/scripts/quickshell/calendar/.env"; };
 
-  # gh のトークン。setup.sh が `gh auth login --with-token` で登録する
+  # gh のトークン。install.sh が `gh auth login --with-token` で登録する
   # (gh は keyring に保存するので、ファイルとしては配置しない)。
   github_token = { command = "gh auth token"; };
 }

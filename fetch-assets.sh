@@ -4,10 +4,11 @@
 # not travel this way: they are in git, encrypted (see secrets.sh).
 #
 # Usage:
-#   ./fetch-assets.sh              # from ASSET_HOST (targets.sh) over Tailscale SSH
-#   ./fetch-assets.sh <host>       # from another host
+#   ./fetch-assets.sh <host>       # from that machine over SSH (Tailscale SSH)
 #   ./fetch-assets.sh /some/path   # from a mounted copy of a home directory
 #   ./fetch-assets.sh -n ...       # show what would be copied
+#
+# The source can also be given as DOTFILES_ASSET_SOURCE in the environment.
 #
 # Safe to re-run: only missing or changed files are transferred, and nothing
 # on this machine is deleted.
@@ -16,7 +17,7 @@ cd "$(dirname "$0")"
 source ./targets.sh
 
 DRY=()
-SRC="$ASSET_HOST"
+SRC="${DOTFILES_ASSET_SOURCE:-}"
 for arg in "$@"; do
   case "$arg" in
     -n|--dry-run) DRY=(--dry-run) ;;
@@ -24,6 +25,10 @@ for arg in "$@"; do
   esac
 done
 
+if [ -z "$SRC" ]; then
+  echo "usage: $0 [-n] <host or directory that has the assets>" >&2
+  exit 1
+fi
 if [ "$SRC" = "$(hostname)" ]; then
   echo "this machine is the asset source ($SRC); nothing to fetch"
   exit 0

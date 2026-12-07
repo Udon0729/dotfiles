@@ -4,7 +4,7 @@
 #
 # Usage:
 #   tests/e2e/run.sh                      # the committed HEAD, flow "install"
-#   tests/e2e/run.sh --flow legacy-setup --rev <commit>
+#   tests/e2e/run.sh --flow legacy-setup --rev <commit>   # main before the migration
 #   tests/e2e/run.sh --work <dir>         # where the VM disk and results go
 #   tests/e2e/run.sh --keep               # keep the VM disk afterwards
 #   tests/e2e/run.sh --user U --host H    # names used in the VM (default tester / e2evm)
@@ -158,6 +158,25 @@ trap cleanup EXIT
 interactive() { echo "$*" >> "$RESULTS/interactive.log"; }
 record() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$RESULTS/harness.tsv"; }
 
+# Run a command in the VM as a user and wait for it. sshd goes away when
+# the machine switches to the new system, so the command is detached and
+# its result is read from the shared directory, not from the connection.
+vm_command() { # <user> <command>
+  local i
+  printf '%s\n' "$2" > "$SHARE/guest/command.sh"
+  vssh "$1" "nohup setsid bash -lc '
+      timeout $COMMAND_TIMEOUT bash /run/e2e/guest/command.sh < /dev/null > /run/e2e/results/command.out 2>&1
+      echo \$? > /run/e2e/results/command.exit' > /dev/null 2>&1 &"
+  for i in $(seq $((COMMAND_TIMEOUT / 10 + 30))); do
+    [ -e "$RESULTS/command.exit" ] && break
+    vm_running || { echo "the VM stopped while the command was running"; return 99; }
+    sleep 10
+  done
+  cat "$RESULTS/command.out" 2>/dev/null
+  [ -e "$RESULTS/command.exit" ] || { echo "no result after $COMMAND_TIMEOUT s"; return 124; }
+  return "$(cat "$RESULTS/command.exit")"
+}
+
 say "booting the empty machine"
 qemu-img create -q -f qcow2 -b "$IMAGE" -F qcow2 "$WORK/disk.qcow2" "$DISK_SIZE"
 install -m 644 "$OVMF/OVMF_VARS.fd" "$WORK/vars.fd"
@@ -217,14 +236,14 @@ fi
 vm_stop
 
 # --- names (F) ---------------------------------------------------------------
-hits=$(git -C "$WORK/src" grep -n munaoka -- . ':!nixos/hosts' ':!machines' | head -200 || true)
+hits=$(git -C "$WORK/src" grep -n munaoka -- . ':!nixos/hosts' ':!machines' ':!tests/e2e' | head -200 || true)
 if [ -z "$hits" ]; then record F2 PASS "no 'munaoka' outside nixos/hosts and machines"
 else
   printf '%s\n' "$hits" > "$RESULTS/f2-hits.txt"
   record F2 FAIL "$(printf '%s\n' "$hits" | wc -l) lines name munaoka (first: $(printf '%s\n' "$hits" | head -3 | cut -c1-120 | tr '\n\t' '; '))"
 fi
 hits=$(git -C "$WORK/src" grep -nE 'ASSET_HOST=nixos|hosts/nixos|machines/nixos|#nixos\b|nixosConfigurations\.nixos\b' \
-  -- . ':!nixos/hosts' ':!machines' ':!tests/e2e/CRITERIA.md' | head -200 || true)
+  -- . ':!nixos/hosts' ':!machines' ':!tests/e2e' | head -200 || true)
 if [ -z "$hits" ]; then record F3 PASS "nothing assumes the host name nixos"
 else
   printf '%s\n' "$hits" > "$RESULTS/f3-hits.txt"
@@ -234,8 +253,11 @@ fi
 # --- report ------------------------------------------------------------------
 say "results"
 cat "$RESULTS/harness.tsv" "$RESULTS/checks.tsv" 2>/dev/null > "$RESULTS/all.tsv" || true
+registered=$(git -C "$REPO" grep -lwE "$E2E_USER|$E2E_HOST" "$REV" -- . ':!tests/e2e' | head -3 || true)
 if [ "$E2E_USER" = munaoka ] || [ "$E2E_HOST" = nixos ]; then
   record F1 FAIL "run with user '$E2E_USER' and host '$E2E_HOST': not different from the current machine"
+elif [ -n "$registered" ]; then
+  record F1 FAIL "user '$E2E_USER' or host '$E2E_HOST' already appears in the commit: $(echo $registered)"
 elif [ "$(grep -c $'\tPASS\t' "$RESULTS/all.tsv")" = $(( ${#IDS[@]} - 1 )) ]; then
   record F1 PASS "all other criteria pass as $E2E_USER@$E2E_HOST"
 else
@@ -249,6 +271,10 @@ fails=0
   echo "- 対象: \`$(git -C "$REPO" rev-parse --short "$REV")\` ($(git -C "$REPO" log -1 --format=%s "$REV"))"
   echo "- 流れ: \`$FLOW\`、VM のユーザー \`$E2E_USER\`、ホスト名 \`$E2E_HOST\`"
   echo "- コマンド: \`$(cat "$RESULTS/command.txt")\`"
+  if [ -s "$RESULTS/stand-ins.txt" ]; then
+    echo "- テストでの置き換え:"
+    sed 's/^/  - /' "$RESULTS/stand-ins.txt"
+  fi
   echo
   echo "| ID | 結果 | 詳細 |"
   echo "|---|---|---|"
