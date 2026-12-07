@@ -6,6 +6,10 @@
 # the clone comes from the harness's copy of the commit; everything else is
 # the command as written.
 
+# setup.sh takes the new name as an argument; the machine still has the
+# installer's default one.
+BASE_HOSTNAME=nixos
+
 FLOW_COMMAND_SHOWN="nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/dotfiles && ~/dotfiles/setup.sh $E2E_HOST'"
 # README: setup.sh can be re-run; there is no other update command.
 E2E_UPDATE_CMD="cd ~/dotfiles && ./setup.sh $E2E_HOST"

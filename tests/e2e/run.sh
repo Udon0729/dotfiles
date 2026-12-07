@@ -67,12 +67,19 @@ if (exec 3<>/dev/tcp/127.0.0.1/22) 2>/dev/null; then
     die "sshd on this machine accepts logins without a key; refusing to start a VM next to it"
 fi
 
+E2E_REPO_IN_VM=/home/$E2E_USER/dotfiles
+E2E_UPDATE_CMD=""
+E2E_KEY_FILES=/var/lib/sops-nix/key.txt
+# The host name the empty machine was installed with. The flow may change it.
+BASE_HOSTNAME="$E2E_HOST"
+source "$HERE/flows/$FLOW.sh"
+
 # --- tools and the empty machine --------------------------------------------
 say "building the harness tools and the empty NixOS image"
 [ -f "$WORK/id" ] || ssh-keygen -q -t ed25519 -N '' -C e2e-harness -f "$WORK/id"
 for attr in tools ovmf image; do
   nix-build "$HERE/base-image.nix" -A "$attr" -o "$WORK/nix-$attr" \
-    --argstr authorizedKey "$(cat "$WORK/id.pub")" --argstr user "$E2E_USER" \
+    --argstr authorizedKey "$(cat "$WORK/id.pub")" --argstr user "$E2E_USER" --argstr hostName "$BASE_HOSTNAME" \
     > "$WORK/build-$attr.log" 2>&1 || { tail -20 "$WORK/build-$attr.log" >&2; die "could not build $attr"; }
 done
 export PATH="$WORK/nix-tools/bin:$PATH"
@@ -101,11 +108,9 @@ ssh-keygen -q -t ed25519 -N '' -C e2e-dummy-user-key -f "$FX/.ssh/id_ed25519"
 printf '# %s-config\nHost dummy\n  HostName dummy.invalid\n  User nobody\n' "$marker" > "$FX/.ssh/config"
 printf 'dummy.invalid %s\n' "$(cut -d' ' -f1,2 "$FX/.ssh/id_ed25519.pub")" > "$FX/.ssh/known_hosts"
 printf 'OPENWEATHER_KEY=%s-weather\n' "$marker" > "$FX/.config/hypr/scripts/quickshell/calendar/.env"
-{ echo "$marker"; sed -n 2p "$FX/.ssh/id_ed25519"; } > "$SHARE/fixtures/markers"
+# Line 2 of an OpenSSH key is the same in every key; line 3 is not.
+{ echo "$marker"; sed -n 3p "$FX/.ssh/id_ed25519"; } > "$SHARE/fixtures/markers"
 
-E2E_REPO_IN_VM=/home/$E2E_USER/dotfiles
-E2E_UPDATE_CMD=""
-E2E_KEY_FILES=/var/lib/sops-nix/key.txt
 
 # --- VM ----------------------------------------------------------------------
 vssh() {
@@ -152,8 +157,6 @@ trap cleanup EXIT
 
 interactive() { echo "$*" >> "$RESULTS/interactive.log"; }
 record() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$RESULTS/harness.tsv"; }
-
-source "$HERE/flows/$FLOW.sh"
 
 say "booting the empty machine"
 qemu-img create -q -f qcow2 -b "$IMAGE" -F qcow2 "$WORK/disk.qcow2" "$DISK_SIZE"

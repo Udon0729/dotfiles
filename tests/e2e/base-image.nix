@@ -3,7 +3,7 @@
 # nixpkgs revision pinned in nixos/flake.lock.
 #
 # Added for the harness only: sshd and the harness's public key.
-{ authorizedKey, user ? "tester" }:
+{ authorizedKey, user ? "tester", hostName ? "e2evm" }:
 let
   lock = builtins.fromJSON (builtins.readFile ../../nixos/flake.lock);
   nixpkgs = builtins.fetchTree lock.nodes.nixpkgs.locked;
@@ -27,8 +27,7 @@ let
       options = [ "fmask=0077" "dmask=0077" ];
     };
 
-    # The installer's default host name.
-    networking.hostName = "nixos";
+    networking.hostName = hostName;
 
     users.users.${user} = {
       isNormalUser = true;
