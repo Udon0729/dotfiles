@@ -39,7 +39,7 @@
     "topGap": 1,
     "uiFont": "",
     "uiScale": 1,
-    "wallpaperDir": "/home/munaoka/Pictures/Wallpapers/",
+    "wallpaperDir": "@HOME@/Pictures/Wallpapers/",
     "wallpaperFit": "crop",
     "weatherCity": ""
 }

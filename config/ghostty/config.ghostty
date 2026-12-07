@@ -26,7 +26,7 @@ background-blur = 32
 # Keep the existing Capsule theme switcher authoritative for terminal colors.
 # This optional file is regenerated beside Kitty's generated color file and is
 # loaded after this file, so future Capsule theme changes reach Ghostty too.
-config-file = ?/home/munaoka/.config/hypr/capsule/generated/ghostty-colors.conf
+config-file = ?../hypr/capsule/generated/ghostty-colors.conf
 
 cursor-style = bar
 cursor-style-blink = true

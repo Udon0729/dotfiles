@@ -43,11 +43,11 @@
         },
         {
           "label": "󰒲  Lock",
-          "command": "/home/munaoka/.config/hypr/capsule/scripts/lock"
+          "command": "sh -c 'exec $HOME/.config/hypr/capsule/scripts/lock'"
         },
         {
           "label": "  Power",
-          "command": "/home/munaoka/.config/hypr/capsule/scripts/power-menu"
+          "command": "sh -c 'exec $HOME/.config/hypr/capsule/scripts/power-menu'"
         }
       ]
     },

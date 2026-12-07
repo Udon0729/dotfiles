@@ -1,4 +1,4 @@
-{ lib, inputs, ... }:
+{ config, lib, inputs, ... }:
 
 {
   imports = [ inputs.nixos-orca.nixosModules.default ];
@@ -16,7 +16,7 @@
     # Give the app the same PATH as a login session (gh, ssh, git, agent CLIs).
     # Without this, systemd user units only get coreutils/findutils/grep/sed.
     environment.PATH = lib.mkForce
-      "/home/munaoka/.local/bin:/run/wrappers/bin:/etc/profiles/per-user/munaoka/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin";
+      "${config.my.user.home}/.local/bin:/run/wrappers/bin:/etc/profiles/per-user/${config.my.user.name}/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin";
     # Orca runs inside an FHS sandbox whose /etc/ssl/certs is empty; point TLS clients
     # (e.g. the Antigravity ACP server) at the host CA bundle, reachable via /etc/static.
     environment.SSL_CERT_FILE = "/etc/static/ssl/certs/ca-certificates.crt";

@@ -16,12 +16,22 @@
       url = "github:Udon0729/nixos-orca";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # ユーザー設定: ~/.config などをこのリポジトリへリンクする (modules/home.nix)。
+    # nixpkgs の固定と同じ時期のコミット。
+    home-manager = {
+      url =
+        "github:nix-community/home-manager/39411a8e12a5526d992e65bc7e3dc9a4414d6713";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs@{ nixpkgs, ... }:
     let
-      # hosts/<名前>/default.nix を持つホストの一覧。追加したらここに足す。
-      hosts = [ "nixos" ];
+      # hosts/<名前>/ がそのままホストになる (_template はひな形)。
+      hosts = builtins.filter (name: name != "_template")
+        (builtins.attrNames (nixpkgs.lib.filterAttrs (_: type: type == "directory")
+          (builtins.readDir ./hosts)));
 
       mkHost = name: nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";

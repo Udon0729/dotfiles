@@ -138,7 +138,7 @@ in
   # 既定セッション(my.sessions.default)は変えたくないので、autoLoginオプションではなく
   # SDDMの設定を直接書く。Relogin=falseなのでログアウト後は通常どおりログイン画面になる。
   services.displayManager.sddm.settings.Autologin = {
-    User = "munaoka";
+    User = config.my.user.name;
     Session = "hyprland.desktop";
     Relogin = false;
   };

@@ -1,8 +1,10 @@
-# 新しいホストのひな形(デスクトップのみ)。手順は README の「新しいPCを追加する」。
+# 新しいホストのひな形 (デスクトップのみ)。
 #
-#   1. このディレクトリを hosts/<ホスト名>/ としてコピーする
-#   2. 新しいPC上で生成した hardware-configuration.nix を同じ場所に置く
-#   3. 下の値を埋め、flake.nix の hosts に <ホスト名> を足す
+# install.sh がこれを hosts/<ホスト名>/ へ写し、その PC のホスト名、実行した
+# ユーザー、リポジトリの置き場所、インストール時のバージョンを書き込み、
+# hardware-configuration.nix をその場で生成して並べる。flake.nix は
+# hosts/ の下のディレクトリをそのままホストとして扱うので、ほかに書き足す
+# 場所は無い。
 {
   imports = [
     ../../modules
@@ -14,7 +16,11 @@
     # ../../modules/remote-desktop.nix
   ];
 
-  networking.hostName = "CHANGE-ME";
+  networking.hostName = "@HOSTNAME@";
+
+  # このPCのユーザーと、このリポジトリの置き場所 (modules/user.nix)。
+  my.user.name = "@USER@";
+  my.dotfiles.path = "@DOTFILES@";
 
   # 使うセッションとシェルだけを有効にする (modules/sessions.nix)。
   # 選ばなかったセッションのパッケージやサービスは入らない。
@@ -40,5 +46,5 @@
   # my.steamDesktopScaling = "1.5";
 
   # インストールに使ったNixOSのバージョン(生成された configuration.nix の値)。
-  system.stateVersion = "CHANGE-ME";
+  system.stateVersion = "@STATE_VERSION@";
 }

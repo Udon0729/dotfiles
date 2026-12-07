@@ -123,7 +123,7 @@ hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(ukishima .. " page clipboard"
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(ukishima .. " page link"))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(scripts .. "lock"))
 hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(ukishima .. " page power"))
-hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("/home/munaoka/.config/hypr/scripts/screenshot.sh"))
+hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/screenshot.sh"))
 
 hl.bind(
     "XF86AudioRaiseVolume",
@@ -147,12 +147,12 @@ hl.bind(
 )
 hl.bind(
     "XF86MonBrightnessUp",
-    hl.dsp.exec_cmd("sg i2c -c '/home/munaoka/.local/bin/monitor-brightness +5'"),
+    hl.dsp.exec_cmd("sg i2c -c '" .. os.getenv("HOME") .. "/.local/bin/monitor-brightness +5'"),
     { locked = true, repeating = true }
 )
 hl.bind(
     "XF86MonBrightnessDown",
-    hl.dsp.exec_cmd("sg i2c -c '/home/munaoka/.local/bin/monitor-brightness -5'"),
+    hl.dsp.exec_cmd("sg i2c -c '" .. os.getenv("HOME") .. "/.local/bin/monitor-brightness -5'"),
     { locked = true, repeating = true }
 )
 
