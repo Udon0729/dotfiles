@@ -1,6 +1,12 @@
-{ pkgs, lib, ... }:
+{ config, pkgs, lib, ... }:
 
 let
+  # このホストの tailnet 上の名前とアドレス、および自宅LAN。
+  tailnet = "taile5f4c7.ts.net";
+  tailnetFqdn = "${config.networking.hostName}.${tailnet}";
+  tailscaleIp = "100.110.250.125"; # `tailscale ip -4`
+  lan = config.my.lanSubnet;
+
   monitorScript = pkgs.writeScriptBin "homeserver-monitor" ''
     #!${pkgs.python3}/bin/python3
     ${builtins.readFile ./homeserver-monitor.py}
@@ -44,7 +50,7 @@ in
   services.ntfy-sh = {
     enable = true;
     settings = {
-      base-url = "https://nixos.taile5f4c7.ts.net:8443";
+      base-url = "https://${tailnetFqdn}:8443";
       listen-http = ":2586";
       behind-proxy = true;
       upstream-base-url = "https://ntfy.sh";
@@ -113,7 +119,7 @@ in
   # ---------------------------------------------------------------------------
 
   # Tailscale Exit Node 用ルーティング設定。
-  # remote-desktop.nix の extraSetFlags = [ "--ssh" ] とマージされる。
+  # tailscale.nix の extraSetFlags = [ "--ssh" ] とマージされる。
   # 最終有効化は Tailscale 管理画面で nixos の Exit Node 承認が必要。
   services.tailscale = {
     useRoutingFeatures = "server";
@@ -124,7 +130,7 @@ in
   };
 
   # --accept-dns=false でも nixos 自身から MagicDNS 名を引けるようにする。
-  networking.hosts."100.110.250.125" = [ "nixos.taile5f4c7.ts.net" ];
+  networking.hosts.${tailscaleIp} = [ tailnetFqdn ];
 
   # 自前 DNS + 広告・トラッカー遮断。
   # 管理 UI (:3000) は tailscale0 / localhost のみ。DNS (:53) は tailscale0 と自宅 LAN に公開する。
@@ -141,7 +147,7 @@ in
         upstream_dns = [
           "https://dns.cloudflare.com/dns-query"
           "https://dns.quad9.net/dns-query"
-          "[/taile5f4c7.ts.net/]100.100.100.100"
+          "[/${tailnet}/]100.100.100.100"
         ];
         bootstrap_dns = [
           "1.1.1.1"
@@ -170,10 +176,10 @@ in
     };
   };
 
-  # 自宅 LAN (192.168.11.0/24) からの DNS (53/tcp, 53/udp) を許可する。
-  # Tailscale 側 (tailscale0) は remote-desktop.nix で trustedInterfaces 済み。
-  networking.firewall.extraCommands = ''
-    iptables -A nixos-fw -p udp -s 192.168.11.0/24 --dport 53 -j nixos-fw-accept
-    iptables -A nixos-fw -p tcp -s 192.168.11.0/24 --dport 53 -j nixos-fw-accept
+  # 自宅 LAN (my.lanSubnet) からの DNS (53/tcp, 53/udp) を許可する。
+  # Tailscale 側 (tailscale0) は tailscale.nix で trustedInterfaces 済み。
+  networking.firewall.extraCommands = lib.mkIf (lan != null) ''
+    iptables -A nixos-fw -p udp -s ${lan} --dport 53 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -s ${lan} --dport 53 -j nixos-fw-accept
   '';
 }

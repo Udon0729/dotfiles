@@ -8,12 +8,18 @@
     ../../modules
     ./hardware-configuration.nix
 
-    # オプトイン: Tailscale SSH + wayvnc/Sunshine の受け側 + Hyprland自動ログイン。
-    # 自宅LAN(192.168.11.0/24)前提の値を含むので、使う前に中身を確認する。
+    # オプトイン: このPCをリモートデスクトップの受け側にする
+    # (wayvnc + Sunshine + SDDMからHyprlandへの自動ログイン)。
+    # Sunshineは vaapi + /dev/dri/renderD128 前提なので、GPU構成が違えば調整する。
     # ../../modules/remote-desktop.nix
   ];
 
   networking.hostName = "CHANGE-ME";
+
+  # Tailscale SSHは共通で有効。初回だけ `sudo tailscale up` でログインする。
+
+  # 自宅LANにサービスを公開する場合だけ指定する(remote-desktop.nix などが使う)。
+  # my.lanSubnet = "192.168.11.0/24";
 
   # JISキーボードを繋ぐ場合だけ指定する(`sudo keyd monitor` で確認)。
   # my.jisKeyboardIds = [ "xxxx:xxxx:xxxxxxxx" ];

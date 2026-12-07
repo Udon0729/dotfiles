@@ -17,6 +17,9 @@
   # 確認: sudo cat /sys/kernel/debug/dri/1/amdgpu_dm_dtn_log の HUBP addr_hi が f4h(VRAM)のまま、0h(GTT)にならないこと。
   boot.kernelParams = [ "amdgpu.sg_display=0" ];
 
+  # 自宅LAN。VNC/Sunshine/DNSをこの範囲に公開する。
+  my.lanSubnet = "192.168.11.0/24";
+
   # 現在接続中のUSB-PS/2変換アダプターをJISキーボードとして扱う。
   my.jisKeyboardIds = [ "0b39:0001:e4fc7fc2" ];
 

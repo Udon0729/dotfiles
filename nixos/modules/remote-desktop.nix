@@ -1,6 +1,8 @@
-{ pkgs, lib, inputs, ... }:
+{ config, pkgs, lib, ... }:
 
 let
+  lan = config.my.lanSubnet;
+
   # 配信中はHyprlandの仮想モニター(headless)を作ってそれだけを配信する。
   # - 解像度/fpsはMoonlightが要求した値(SUNSHINE_CLIENT_*)に合わせるので、
   #   Moonlight側を「ネイティブ」解像度にすればMacの画面比率で1:1になる(黒帯・にじみなし)。
@@ -120,12 +122,7 @@ in
     };
   };
 
-  # 外出先・別Wi-Fi・Macのテザリングからは Tailscale 経由で接続する。
-  # 初回のみ `sudo tailscale up` でログインが必要。
-  services.tailscale.enable = true;
-  # Tailscale だけ新しい nixpkgs から取る (1.106.4)。本体 nixpkgs の固定はそのまま。
-  services.tailscale.package =
-    inputs.tailscalePkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.tailscale;
+  # 外出先・別Wi-Fi・Macのテザリングからは Tailscale 経由で接続する (tailscale.nix)。
 
   # 外出先でHyprlandが落ちる/ログアウトするとSDDMのログイン画面になり、Moonlightからは
   # パスワードを打てず復帰できない。SDDM起動時はHyprlandへ自動ログインさせる
@@ -137,12 +134,6 @@ in
     Session = "hyprland.desktop";
     Relogin = false;
   };
-  # Tailscale SSH: tailnet内の端末から鍵なしでSSHできる(認証・認可はTailscaleのACL)。
-  # sshd(services.openssh)は起動しない。Mac側は `ssh nixos`。
-  services.tailscale.extraSetFlags = [ "--ssh" ];
-  networking.firewall.trustedInterfaces = [ "tailscale0" ];
-  networking.firewall.allowedUDPPorts = [ 41641 ];
-
   # 滑らかさ重視の配信は Sunshine(GPUでH.264/HEVCエンコード) + Mac側Moonlight。
   # Renoirの実測で1440pなら約144fpsエンコードできるので、Moonlight側で1440p/120fpsを指定する。
   # 設定・ペアリング用Web UIは https://localhost:47990 (このPC上からのみ)。
@@ -177,11 +168,12 @@ in
     })
   ];
 
-  # VNC/Sunshineのポートは自宅LAN(192.168.11.0/24)からのみ許可する(Tailscale側は上で許可済み)。
-  networking.firewall.extraCommands = ''
-    iptables -A nixos-fw -p tcp -s 192.168.11.0/24 --dport 5900 -j nixos-fw-accept
+  # VNC/Sunshineのポートは自宅LAN(my.lanSubnet)からのみ許可する。未指定なら開けない
+  # (Tailscale側は tailscale.nix の trustedInterfaces で許可済み)。
+  networking.firewall.extraCommands = lib.mkIf (lan != null) ''
+    iptables -A nixos-fw -p tcp -s ${lan} --dport 5900 -j nixos-fw-accept
     # Sunshine(Web UIの47990は除く)
-    iptables -A nixos-fw -p tcp -s 192.168.11.0/24 -m multiport --dports 47984,47989,48010 -j nixos-fw-accept
-    iptables -A nixos-fw -p udp -s 192.168.11.0/24 -m multiport --dports 47998:48000,48002,48010 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -s ${lan} -m multiport --dports 47984,47989,48010 -j nixos-fw-accept
+    iptables -A nixos-fw -p udp -s ${lan} -m multiport --dports 47998:48000,48002,48010 -j nixos-fw-accept
   '';
 }

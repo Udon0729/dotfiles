@@ -3,6 +3,8 @@
 {
   imports = [
     ./desktop.nix
+    ./lan.nix
+    ./tailscale.nix
     ./jis-keyboard.nix
     ./steam.nix
     ./ilyamiro-shell.nix
