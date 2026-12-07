@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Noctalia-Niri
+Comment=Wallpaper-derived GTK theme for the Niri session
+
+[X-GNOME-Metatheme]
+GtkTheme=Noctalia-Niri

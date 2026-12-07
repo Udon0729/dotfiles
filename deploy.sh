@@ -2,8 +2,11 @@
 # deploy.sh — push this repo's configs to their live locations.
 #
 # Usage:
-#   ./deploy.sh                    # all user configs (config/*, home/*, host)
+#   ./deploy.sh                    # everything for the user session:
+#                                  #   config/*, home/*, share, state, host
 #   ./deploy.sh hypr kitty         # selected targets only
+#   ./deploy.sh share              # ~/.local/share parts (Ukishima, qylock, icons)
+#   ./deploy.sh state              # seed session state where missing
 #   ./deploy.sh host               # this machine's monitor files (see below)
 #   ./deploy.sh nixos              # /etc/nixos (uses sudo; never implied)
 #   ./deploy.sh --force host       # overwrite live monitor files from the repo
@@ -52,7 +55,9 @@ if [ -n "$RESTORE" ]; then
     for d in "$SNAP"/config/*/; do
       [ -d "$d" ] && TARGETS+=("$(basename "$d")")
     done
-    [ -d "$SNAP/home" ] && TARGETS+=(home)
+    for t in home share state; do
+      [ -d "$SNAP/$t" ] && TARGETS+=("$t")
+    done
   fi
 
   for t in "${TARGETS[@]}"; do
@@ -61,6 +66,10 @@ if [ -n "$RESTORE" ]; then
       sudo rsync -rlpt --delete --chown=root:root "${EXCLUDE_NIXOS[@]}" \
         "$SNAP/nixos/" /etc/nixos/
       echo "restored /etc/nixos from $SNAP (run nixos-rebuild switch)"
+    elif [ "$t" = share ] || [ "$t" = state ]; then
+      [ -d "$SNAP/$t" ] || { echo "no $t in snapshot" >&2; exit 1; }
+      rsync -a "$SNAP/$t/" "$HOME/.local/$t/"
+      echo "restored ~/.local/$t from $SNAP"
     elif [ "$t" = home ]; then
       [ -d "$SNAP/home" ] || { echo "no home in snapshot" >&2; exit 1; }
       cp -a "$SNAP/home/." "$HOME/"
@@ -79,7 +88,7 @@ BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 DIRTY=""
 git diff --quiet && git diff --cached --quiet || DIRTY="-dirty"
 SNAP_DIR="$STATE_DIR/$BRANCH$DIRTY-$(date +%Y%m%d-%H%M%S)"
-[ ${#TARGETS[@]} -gt 0 ] || TARGETS=("${CONFIG_DIRS[@]}" home host)
+[ ${#TARGETS[@]} -gt 0 ] || TARGETS=("${CONFIG_DIRS[@]}" home share state host)
 
 for t in "${TARGETS[@]}"; do
   case "$t" in
@@ -102,6 +111,44 @@ for t in "${TARGETS[@]}"; do
         mkdir -p "$HOME/$(dirname "$f")"
         cp -pP --remove-destination "$REPO/home/$f" "$HOME/$f"
         echo "deployed ~/$f"
+      done
+      ;;
+    share)
+      for d in "${SHARE_DIRS[@]}"; do
+        [ -d "$REPO/share/$d" ] || continue
+        mapfile -t sx < <(share_excludes "$d")
+        if [ -d "$HOME/.local/share/$d" ]; then
+          mkdir -p "$SNAP_DIR/share/$d"
+          rsync -a "${EXCLUDES[@]}" "${sx[@]}" \
+            "$HOME/.local/share/$d/" "$SNAP_DIR/share/$d/"
+        fi
+        mkdir -p "$HOME/.local/share/$d"
+        rsync -a --delete "${EXCLUDES[@]}" "${sx[@]}" \
+          "$REPO/share/$d/" "$HOME/.local/share/$d/"
+        echo "deployed ~/.local/share/$d"
+      done
+      # qylock's themes import Qt modules through these links. NixOS exposes
+      # the modules at a fixed path (nixos/modules/qylock.nix).
+      qy="$HOME/.local/share/qylock-trial"
+      if [ -d "$qy" ]; then
+        for m in qt5compat qtsvg; do
+          [ -e "$qy/gc-$m" ] || ln -sfn "/etc/qylock/$m" "$qy/gc-$m"
+        done
+      fi
+      ;;
+    state)
+      for f in "${STATE_FILES[@]}"; do
+        [ -f "$REPO/state/$f" ] || continue
+        live="$HOME/.local/state/$f"
+        if [ ! -f "$live" ] || [ "$FORCE" = 1 ]; then
+          if [ -f "$live" ]; then
+            mkdir -p "$SNAP_DIR/state/$(dirname "$f")"
+            cp -p "$live" "$SNAP_DIR/state/$f"
+          fi
+          mkdir -p "$(dirname "$live")"
+          cp -p "$REPO/state/$f" "$live"
+          echo "seeded state $f"
+        fi
       done
       ;;
     host)

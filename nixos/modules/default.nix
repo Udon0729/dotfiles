@@ -8,6 +8,7 @@
     ./jis-keyboard.nix
     ./steam.nix
     ./ilyamiro-shell.nix
+    ./qylock.nix
     ./games.nix
     ./computer-use.nix
     ./orca.nix

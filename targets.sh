@@ -10,9 +10,35 @@ CONFIG_DIRS=(hypr niri kitty noctalia fcitx5 fontconfig gtk-3.0 gtk-4.0
   ironbar walker mako wlogout copyq btop matugen yazi zathura horizon)
 
 # Single files, relative to $HOME, kept under home/.
+# swaync.service is a mask (-> /dev/null): Ukishima owns notifications in the
+# capsule Hyprland profile and the vendor unit must not be D-Bus activated.
 HOME_FILES=(.gtkrc-2.0 .bashrc .profile .config/starship.toml
+  .config/systemd/user/swaync.service
   .local/bin/touhou .local/bin/hypr-shell-profile
   .local/bin/monitor-brightness)
+
+# ~/.local/share/<dir> directories mirrored to share/<dir>: the Ukishima
+# shell (pinned upstream checkout + local changes), the qylock lock screen
+# wrapper, and the icon/GTK themes the session uses.
+SHARE_DIRS=(quickshell/ukishima qylock-trial icons/pixelitos-dark
+  icons/pixelitos-light icons/touhou themes/Noctalia-Niri)
+
+# Session state under ~/.local/state that makes a fresh machine start out
+# looking like this one (shell flags, chosen wallpaper and theme). Kept in
+# state/ and installed only where missing, like host files.
+STATE_FILES=(ukishima/flags.json ukishima-wallpaper ukishima-wallpaper-dir
+  ukishima-wallpaper-fit hyprland-capsule/theme hyprland-capsule/wallpaper
+  hyprland-capsule/wallpaper-index)
+
+# Large binary assets, relative to $HOME. Too big for git: fetch-assets.sh
+# copies them from ASSET_HOST over Tailscale SSH.
+ASSET_DIRS=(Pictures/Wallpapers .local/share/qylock-trial/repo
+  .local/share/qylock-trial/astronaut)
+ASSET_HOST=nixos
+
+# Upstream of qylock-trial/repo, used when ASSET_HOST cannot be reached.
+QYLOCK_URL=https://github.com/Darkkal44/qylock.git
+QYLOCK_REV=c2933f27b655a999911e6699e1b2c67e59cbd428
 
 # Per-machine files, relative to ~/.config: monitor layouts and state written
 # by display tools (nwg-displays, Noctalia, kanshi). They live under
@@ -32,6 +58,16 @@ EXCLUDES=(--exclude='*backup*' --exclude='*.bak' --exclude='.pre-*'
   --exclude='cached_layouts' --exclude='*.log' --exclude='*.qmlc'
   --exclude='easyeffectsrc' --exclude='.git'
   --exclude='.env' --exclude='.env.*' --exclude='*.secret')
+
+# rsync --exclude arguments for a share dir: the parts that are assets,
+# screenshots or links into the Nix store rather than configuration.
+share_excludes() {
+  case "$1" in
+    qylock-trial)
+      printf -- '--exclude=%s\n' /repo /astronaut '/gc-*' '/*.png' ;;
+  esac
+  return 0
+}
 
 # rsync --exclude arguments that keep HOST_FILES out of config/<dir>.
 host_excludes() {

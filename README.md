@@ -11,7 +11,11 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 | `config/<名前>/` | `~/.config/<名前>` | Hyprland (Lua + Quickshell)、Niri + Noctalia、kitty、ghostty、fcitx5、GTK/Qt テーマ、EasyEffects、touhou-theme、tmux、zed など。一覧は `targets.sh` の `CONFIG_DIRS` |
 | `home/` | `~/` | `.bashrc`、`.profile`、`.gtkrc-2.0`、`.config/starship.toml`、`.local/bin` のスクリプト (`HOME_FILES`) |
 | `machines/<ホスト名>/config/` | `~/.config` の一部 | 機体ごとのモニター配置など (`HOST_FILES`)。ホスト間で共有しない |
-| `targets.sh` | — | `sync.sh` と `deploy.sh` が共有する管理対象の定義 |
+| `share/` | `~/.local/share` の一部 | Ukishima シェル (固定した上流 + ローカル変更)、qylock のラッパーとテーマ一覧、アイコン、GTK テーマ (`SHARE_DIRS`) |
+| `state/` | `~/.local/state` の一部 | セッションの初期状態 (Ukishima の設定、選択中の壁紙とテーマ)。無い場合だけ配置 (`STATE_FILES`) |
+| `targets.sh` | — | 各スクリプトが共有する管理対象の定義 |
+| `setup.sh` | — | 新しい PC を一括でセットアップする |
+| `fetch-assets.sh` | — | 壁紙など git に入れない大きなファイルを取得する |
 
 ## NixOS 構成
 
@@ -29,36 +33,49 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 - `my.jisKeyboardIds` — JIS として扱うキーボードの keyd ID。空なら keyd は無効
 - `my.steamDesktopScaling` — Steam の UI 倍率。未指定なら素の Steam
 
-### 新しいPCを追加する
+### 新しいPCを追加する (1コマンド)
 
-新しい PC に NixOS を最小構成でインストールした後、その PC 上で:
-
-```sh
-nix-shell -p git gh
-gh auth login                                  # private リポジトリのため
-git clone https://github.com/Udon0729/dotfiles ~/dotfiles
-cd ~/dotfiles/nixos
-cp -r hosts/_template hosts/<ホスト名>
-cp /etc/nixos/hardware-configuration.nix hosts/<ホスト名>/
-# hosts/<ホスト名>/default.nix の hostName と stateVersion を埋める
-#   (stateVersion はインストーラーが作った /etc/nixos/configuration.nix の値)
-# flake.nix の hosts に "<ホスト名>" を足す
-git add -A
-sudo nixos-rebuild boot --flake .#<ホスト名>   # 再起動後に有効になる
-```
-
-再起動後:
+前提: 新しい PC に NixOS を UEFI でインストールし、ユーザー `munaoka` でログイン
+していること。その PC 上で次を実行する:
 
 ```sh
-sudo tailscale up            # tailnet に参加 (Tailscale SSH が使えるようになる)
-cd ~/dotfiles && ./deploy.sh # ユーザー設定を反映
-# nwg-displays などでモニターを配置してから
-./sync.sh                    # machines/<ホスト名>/ に保存される → コミット
+nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/dotfiles && ~/dotfiles/setup.sh <ホスト名>'
 ```
 
-リポジトリに含めていないもの (必要なら手で移す): API キーなどの `.env`、
-壁紙 (`~/Pictures/Wallpapers`)、ロック画面 qylock (`~/.local/share/qylock-trial`)、
-wayvnc / Sunshine の認証情報、SSH 鍵、各種ログイン状態。
+`setup.sh <ホスト名>` が順に行うこと (途中で止まっても再実行できる):
+
+1. `nixos/hosts/<ホスト名>/` をひな形とその PC のハードウェア設定から作る
+2. システムをビルドして切り替え、`/etc/nixos` にも反映する
+3. Tailscale に参加する (初回はブラウザでログイン)
+4. ユーザーセッションを反映する: `~/.config`、ホームのファイル、Ukishima シェル、
+   qylock、アイコン、セッションの初期状態 (壁紙やテーマの選択)
+5. 壁紙と qylock のテーマを `nixos` から Tailscale SSH 経由で取得する
+
+終わったら再起動し、ログイン画面のセッション選択で Hyprland を選ぶ。
+
+残る手作業:
+
+- モニター配置: nwg-displays で配置してから `./sync.sh` → コミット
+  (`machines/<ホスト名>/` に保存される)
+- 天気ウィジェットの API キー: `~/.config/hypr/scripts/quickshell/calendar/.env`
+- 新しいホストのコミットと push
+
+`./setup.sh <ホスト名> --build-only` は、ホスト定義の作成とビルドだけを行い、
+システムには何も反映しない。
+
+### 大きなアセット (壁紙、qylock のテーマ)
+
+git には入れず、持っている PC から rsync で運ぶ (`targets.sh` の `ASSET_DIRS`、
+取得元は `ASSET_HOST`)。
+
+```sh
+./fetch-assets.sh              # nixos から Tailscale SSH 経由で取得
+./fetch-assets.sh -n           # 何がコピーされるかだけ表示
+./fetch-assets.sh /mnt/backup  # マウントしたホームディレクトリのコピーから
+```
+
+再実行しても差分だけが転送され、手元のファイルは消えない。取得元に届かない
+場合、qylock のテーマは上流リポジトリの固定コミットから取得する。
 
 ## セッション構成
 

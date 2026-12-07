@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# qylock のテーマをロックせずにウィンドウで試す。
+#   preview            … テーマを選んで表示 (閉じると一覧に戻る)
+#   preview <テーマ名> … そのテーマだけ表示
+# ウィンドウは Super+Q で閉じる。本物のパスワード + Enter で解錠演出も見られる。
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+themes="$here/repo/themes"
+export QML2_IMPORT_PATH="$here/ls/imports"
+export QML_IMPORT_PATH="$here/ls/imports:$here/gc-qt5compat/lib/qt-6/qml:$here/gc-qtsvg/lib/qt-6/qml"
+export QML_XHR_ALLOW_FILE_READ=1 XDG_SESSION_TYPE=wayland QT_IM_MODULE=
+
+list() { { (cd "$themes" && find . -name Main.qml -printf '%h\n'); (cd "$here/local/themes_link" && find -L . -name Main.qml -printf '%h\n'); } | sed 's|^\./||' | sort -u; }
+show() {
+  local dir=$here/ls tp=$themes/$1
+  # local/ に手を入れた版 (pixel-emerald-dark など) があればそちらを優先
+  if [[ -f $here/local/themes_link/$1/Main.qml ]]; then dir=$here/local tp=$here/local/themes_link/$1; fi
+  [[ -f $tp/Main.qml ]] || { echo "そんなテーマはないよ: $1"; list; return 1; }
+  QS_THEME="$1" QS_THEME_PATH="$tp" quickshell -p "$dir/preview_shell.qml" >"${XDG_RUNTIME_DIR:-/tmp}/qylock-preview.log" 2>&1
+}
+if [[ -n ${1-} ]]; then show "$1"; exit; fi
+if command -v fzf >/dev/null; then
+  while t=$(list | fzf --prompt='qylock テーマ > ' --height=60% --reverse --border); do show "$t"; done
+else
+  list; echo; echo "使い方: $0 <テーマ名>"
+fi
