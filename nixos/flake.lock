@@ -89,7 +89,24 @@
         "codexPkgs": "codexPkgs",
         "nixos-orca": "nixos-orca",
         "nixpkgs": "nixpkgs",
-        "noctalia": "noctalia"
+        "noctalia": "noctalia",
+        "tailscalePkgs": "tailscalePkgs"
+      }
+    },
+    "tailscalePkgs": {
+      "locked": {
+        "lastModified": 1796637916,
+        "narHash": "sha256-Mw8fkTNYXjFGRnEtnbb1IHJst2HK2TU5Mems3xFeBEY=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "09a32ca73feeb148758995f6617770490bb7b48a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "09a32ca73feeb148758995f6617770490bb7b48a",
+        "type": "github"
       }
     }
   },

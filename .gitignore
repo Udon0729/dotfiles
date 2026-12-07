@@ -13,3 +13,6 @@ config/easyeffects/db/easyeffectsrc
 # Nix build output symlinks
 nixos/result
 result
+
+# Local secrets (API keys) — keep on each machine, never track
+.env

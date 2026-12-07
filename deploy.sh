@@ -16,7 +16,8 @@ cd "$(dirname "$0")"
 REPO="$(pwd)"
 
 CONFIG_DIRS=(hypr niri kitty noctalia kanshi fcitx5 fontconfig gtk-3.0
-  gtk-4.0 qt6ct easyeffects environment.d)
+  gtk-4.0 qt6ct easyeffects environment.d ghostty ironbar walker mako
+  wlogout copyq btop matugen fastfetch yazi zathura)
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-snapshots"
 

@@ -7,6 +7,10 @@
     
     codexPkgs.url = "github:NixOS/nixpkgs/master";
 
+    # Tailscale だけ新しい nixpkgs から取る (1.106.4)。本体 nixpkgs の固定はそのまま。
+    tailscalePkgs.url =
+      "github:NixOS/nixpkgs/09a32ca73feeb148758995f6617770490bb7b48a";
+
     # Orca (stablyai/orca) packaged as a flake: github.com/Udon0729/nixos-orca
     nixos-orca = {
       url = "github:Udon0729/nixos-orca";
@@ -20,7 +24,7 @@
     };
   };
 
-  outputs = { nixpkgs, codexPkgs, noctalia, nixos-orca, ... }: {
+  outputs = { nixpkgs, codexPkgs, tailscalePkgs, noctalia, nixos-orca, ... }: {
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       specialArgs = { inherit codexPkgs noctalia; };
@@ -29,6 +33,9 @@
         ./configuration.nix
         nixos-orca.nixosModules.default
         {
+          services.tailscale.package =
+            tailscalePkgs.legacyPackages.x86_64-linux.tailscale;
+
           programs.orca.enable = true;
           # Orca desktop app as the always-on hub: started with the graphical session,
           # it reaches the compute servers over SSH and the phone pairs with it.
@@ -48,7 +55,7 @@
             environment.NIX_SSL_CERT_FILE = "/etc/static/ssl/certs/ca-certificates.crt";
             environment.REQUESTS_CA_BUNDLE = "/etc/static/ssl/certs/ca-certificates.crt";
             serviceConfig = {
-              ExecStart = "/run/current-system/sw/bin/orca-ide-desktop";
+              ExecStart = "/run/current-system/sw/bin/orca-ide-desktop --password-store=gnome-libsecret";
               Restart = "on-failure";
               RestartSec = 10;
             };

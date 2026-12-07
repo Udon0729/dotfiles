@@ -1,0 +1,10 @@
+font=Cozette 11
+border-size=2
+border-radius=20
+width=300
+margin=10
+padding=10
+format=<b>%a</b>\n%s\n%b
+default-timeout=3000
+
+include=~/.config/mako/colors.conf
