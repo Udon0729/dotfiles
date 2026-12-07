@@ -102,8 +102,8 @@ b5() {
   dm=$(systemctl is-active display-manager.service)
   [ "$dm" = active ] || { echo "display-manager.service is $dm"; return 1; }
   # Where SDDM itself looks.
-  dirs=$(sed -n 's/^SessionDir=//p' /etc/sddm.conf 2>/dev/null | tr ':\n' '  ')
-  [ -n "$dirs" ] || { echo "no SessionDir in /etc/sddm.conf"; return 1; }
+  dirs=$(cat /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null | sed -n 's/^SessionDir *= *//p' | tr ':\n' '  ')
+  [ -n "$dirs" ] || { echo "no SessionDir in /etc/sddm.conf or /etc/sddm.conf.d"; return 1; }
   for d in $dirs; do
     [ -e "$d/hyprland.desktop" ] && { echo "hyprland.desktop in the system path and in SDDM's $d; display-manager active"; return 0; }
   done
