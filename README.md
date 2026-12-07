@@ -49,7 +49,8 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
 3. Tailscale に参加する (初回はブラウザでログイン)
 4. ユーザーセッションを反映する: `~/.config`、ホームのファイル、Ukishima シェル、
    qylock、アイコン、セッションの初期状態 (壁紙やテーマの選択)
-5. 壁紙と qylock のテーマを `nixos` から Tailscale SSH 経由で取得する
+5. 壁紙、qylock のテーマ、SSH 鍵と設定、天気ウィジェットの API キーを
+   `nixos` から Tailscale SSH 経由で取得する
 
 終わったら再起動し、ログイン画面のセッション選択で Hyprland を選ぶ。
 
@@ -57,16 +58,17 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
 
 - モニター配置: nwg-displays で配置してから `./sync.sh` → コミット
   (`machines/<ホスト名>/` に保存される)
-- 天気ウィジェットの API キー: `~/.config/hypr/scripts/quickshell/calendar/.env`
 - 新しいホストのコミットと push
 
 `./setup.sh <ホスト名> --build-only` は、ホスト定義の作成とビルドだけを行い、
 システムには何も反映しない。
 
-### 大きなアセット (壁紙、qylock のテーマ)
+### git に入れないもの (壁紙、qylock のテーマ、SSH 鍵、API キー)
 
-git には入れず、持っている PC から rsync で運ぶ (`targets.sh` の `ASSET_DIRS`、
-取得元は `ASSET_HOST`)。
+大きなアセット (`targets.sh` の `ASSET_DIRS`) と秘密のファイル (`SECRET_FILES`:
+`~/.ssh` の鍵と config、天気ウィジェットの `.env`) は git には入れず、持っている
+PC から rsync で直接運ぶ (取得元は `ASSET_HOST`)。秘密のファイルは手元に無い
+場合だけコピーし、既にある鍵は置き換えない。
 
 ```sh
 ./fetch-assets.sh              # nixos から Tailscale SSH 経由で取得

@@ -13,7 +13,8 @@
 #   3. join the tailnet (interactive login the first time)
 #   4. deploy the user session: ~/.config, home files, Ukishima, qylock,
 #      icons, session state, monitor placeholders
-#   5. fetch wallpapers and qylock themes from the asset host
+#   5. fetch wallpapers, qylock themes, and the SSH key/config and API key
+#      from the asset host
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO="$(pwd)"
@@ -116,7 +117,7 @@ say "deploying the user session"
 systemctl --user daemon-reload 2>/dev/null || true
 
 # --- 5. assets ---------------------------------------------------------------
-say "fetching wallpapers and lock screen themes from $ASSET_HOST"
+say "fetching wallpapers, lock screen themes and SSH key from $ASSET_HOST"
 ./fetch-assets.sh || assets_failed=1
 
 say "done"
@@ -127,9 +128,7 @@ Reboot, then pick "Hyprland" in the session menu on the login screen
 Still by hand:
   - arrange displays with nwg-displays, then ./sync.sh and commit, so this
     machine's layout is saved under machines/$NAME/
-  - weather widget: put your OpenWeather key in
-    ~/.config/hypr/scripts/quickshell/calendar/.env
   - commit and push the new host:  git add -A && git commit && git push
 MSG
 [ -z "${assets_failed:-}" ] ||
-  echo "  - assets were not fetched: once Tailscale is up, run ./fetch-assets.sh"
+  echo "  - assets and SSH key were not fetched: once Tailscale is up, run ./fetch-assets.sh"

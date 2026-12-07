@@ -36,6 +36,13 @@ ASSET_DIRS=(Pictures/Wallpapers .local/share/qylock-trial/repo
   .local/share/qylock-trial/astronaut)
 ASSET_HOST=nixos
 
+# Private files, relative to $HOME, that must never be in git: the SSH key
+# and client config (lab servers), and the weather widget's API key.
+# fetch-assets.sh copies them directly from ASSET_HOST, machine to machine,
+# and never replaces a file that already exists here.
+SECRET_FILES=(.ssh/config .ssh/id_ed25519 .ssh/id_ed25519.pub
+  .ssh/known_hosts .config/hypr/scripts/quickshell/calendar/.env)
+
 # Upstream of qylock-trial/repo, used when ASSET_HOST cannot be reached.
 QYLOCK_URL=https://github.com/Darkkal44/qylock.git
 QYLOCK_REV=c2933f27b655a999911e6699e1b2c67e59cbd428
