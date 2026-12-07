@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma IconTheme pixelitos-dark
 import QtQuick
 import Quickshell
 

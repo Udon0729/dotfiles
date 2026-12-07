@@ -1,0 +1,87 @@
+@import "../generated/colors.rasi"
+
+configuration {
+  modi: "drun,run";
+  show-icons: true;
+  display-drun: "Apps";
+  display-run: "Run";
+  drun-display-format: "{name}";
+  matching: "fuzzy";
+  sort: true;
+  click-to-exit: true;
+}
+
+* {
+  font: "Inter 13";
+  background-color: transparent;
+  text-color: @capsule-fg;
+}
+
+window {
+  width: 620px;
+  border: 1px;
+  border-color: @capsule-border;
+  border-radius: 22px;
+  background-color: @capsule-bg;
+  padding: 16px;
+}
+
+mainbox {
+  spacing: 12px;
+  background-color: transparent;
+}
+
+inputbar {
+  children: [ prompt, entry ];
+  spacing: 12px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  background-color: @capsule-surface;
+}
+
+prompt {
+  text-color: @capsule-accent;
+  background-color: transparent;
+}
+
+entry {
+  placeholder: "Search applications";
+  placeholder-color: @capsule-muted;
+  text-color: @capsule-fg;
+  background-color: transparent;
+}
+
+listview {
+  lines: 7;
+  columns: 1;
+  spacing: 5px;
+  scrollbar: false;
+  background-color: transparent;
+}
+
+element {
+  spacing: 13px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background-color: transparent;
+}
+
+element normal.normal {
+  text-color: @capsule-fg;
+  background-color: transparent;
+}
+
+element selected.normal {
+  text-color: @capsule-bg;
+  background-color: @capsule-accent;
+}
+
+element-icon {
+  size: 26px;
+  background-color: transparent;
+}
+
+element-text {
+  vertical-align: 0.5;
+  background-color: transparent;
+}

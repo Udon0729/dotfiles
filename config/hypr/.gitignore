@@ -1,0 +1,10 @@
+# Historical snapshots are preserved on disk but are not part of the live
+# configuration history. The initial Git commit captures the current files.
+*.backup-*
+*~
+*.swp
+
+# Keep accidental local secrets out of the dotfiles repository.
+.env
+.env.*
+*.secret

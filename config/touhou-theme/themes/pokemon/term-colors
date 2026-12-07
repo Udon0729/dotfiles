@@ -1,0 +1,12 @@
+# ポケモン: 夜のフィールドにボールの赤・でんきの黄・みずの青
+bg=#1b1d24
+fg=#f0f0f0
+cursor=#e3350d
+c0=#2a2a30  c8=#55555e
+c1=#e3350d  c9=#ff6040
+c2=#5ac864  c10=#86e08e
+c3=#ffcb05  c11=#ffe066
+c4=#3d7dca  c12=#6fa4e6
+c5=#c77dca  c13=#e4a6e6
+c6=#4fc3d9  c14=#86dcec
+c7=#e8e8e8  c15=#ffffff

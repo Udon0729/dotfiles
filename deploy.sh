@@ -2,36 +2,28 @@
 # deploy.sh — push this repo's configs to their live locations.
 #
 # Usage:
-#   ./deploy.sh                    # all user configs (config/* + home/*)
+#   ./deploy.sh                    # all user configs (config/*, home/*, host)
 #   ./deploy.sh hypr kitty         # selected targets only
-#   ./deploy.sh nixos              # /etc/nixos (uses sudo)
-#   ./deploy.sh --force ...        # also overwrite machine-local files
+#   ./deploy.sh host               # this machine's monitor files (see below)
+#   ./deploy.sh nixos              # /etc/nixos (uses sudo; never implied)
+#   ./deploy.sh --force host       # overwrite live monitor files from the repo
 #   ./deploy.sh restore <snap> ... # roll back a previous deploy
 #
 # Every deploy first snapshots the live directories it touches into
 # ~/.local/state/dotfiles-snapshots/<branch>-<timestamp>/ so switching
 # between rice branches is always reversible.
+#
+# Monitor layouts and other per-machine files (HOST_FILES in targets.sh) are
+# kept under machines/<hostname>/ and are never touched by a directory
+# deploy. The "host" target installs them only where the live file is
+# missing (a fresh machine); --force overwrites.
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO="$(pwd)"
 
-CONFIG_DIRS=(hypr niri kitty noctalia kanshi fcitx5 fontconfig gtk-3.0
-  gtk-4.0 qt6ct easyeffects environment.d ghostty ironbar walker mako
-  wlogout copyq btop matugen fastfetch yazi zathura)
+source ./targets.sh
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-snapshots"
-
-# Files owned by display tools (nwg-displays, Noctalia). The live copy is
-# usually newer than the repo copy, so keep it unless --force is given.
-PROTECTED=(
-  "hypr:monitors.lua"
-  "niri:monitor.kdl"
-  "niri:noctalia.kdl"
-)
-
-EXCLUDE_USER=(--exclude='*backup*' --exclude='*.bak' --exclude='.pre-*'
-  --exclude='cached_layouts' --exclude='*.log' --exclude='*.qmlc'
-  --exclude='easyeffectsrc')
 
 # /etc/nixos is its own git repository and holds backups and a result link
 # that the repo does not track. --delete must never touch them, and files
@@ -56,7 +48,12 @@ if [ -n "$RESTORE" ]; then
   SNAP="${TARGETS[0]}"
   [ -d "$SNAP" ] || { echo "snapshot not found: $SNAP" >&2; exit 1; }
   TARGETS=("${TARGETS[@]:1}")
-  [ ${#TARGETS[@]} -gt 0 ] || TARGETS=("${CONFIG_DIRS[@]}")
+  if [ ${#TARGETS[@]} -eq 0 ]; then
+    for d in "$SNAP"/config/*/; do
+      [ -d "$d" ] && TARGETS+=("$(basename "$d")")
+    done
+    [ -d "$SNAP/home" ] && TARGETS+=(home)
+  fi
 
   for t in "${TARGETS[@]}"; do
     if [ "$t" = nixos ]; then
@@ -64,6 +61,10 @@ if [ -n "$RESTORE" ]; then
       sudo rsync -rlpt --delete --chown=root:root "${EXCLUDE_NIXOS[@]}" \
         "$SNAP/nixos/" /etc/nixos/
       echo "restored /etc/nixos from $SNAP (run nixos-rebuild switch)"
+    elif [ "$t" = home ]; then
+      [ -d "$SNAP/home" ] || { echo "no home in snapshot" >&2; exit 1; }
+      cp -a "$SNAP/home/." "$HOME/"
+      echo "restored home files from $SNAP"
     else
       [ -d "$SNAP/config/$t" ] || {
         echo "no config/$t in snapshot" >&2; exit 1; }
@@ -78,7 +79,7 @@ BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 DIRTY=""
 git diff --quiet && git diff --cached --quiet || DIRTY="-dirty"
 SNAP_DIR="$STATE_DIR/$BRANCH$DIRTY-$(date +%Y%m%d-%H%M%S)"
-[ ${#TARGETS[@]} -gt 0 ] || TARGETS=("${CONFIG_DIRS[@]}" home nixos)
+[ ${#TARGETS[@]} -gt 0 ] || TARGETS=("${CONFIG_DIRS[@]}" home host)
 
 for t in "${TARGETS[@]}"; do
   case "$t" in
@@ -89,39 +90,61 @@ for t in "${TARGETS[@]}"; do
       sudo rsync -rlpt --delete --chown=root:root "${EXCLUDE_NIXOS[@]}" \
         "$REPO/nixos/" /etc/nixos/
       echo "deployed /etc/nixos (snapshot: $SNAP_DIR/nixos)"
-      echo "  rebuild with: sudo nixos-rebuild switch --flake /etc/nixos#nixos"
+      echo "  rebuild with: sudo nixos-rebuild switch --flake /etc/nixos"
       ;;
     home)
-      mkdir -p "$SNAP_DIR/home"
-      cp -p "$HOME/.gtkrc-2.0" "$SNAP_DIR/home/.gtkrc-2.0"
-      cp -p "$REPO/home/.gtkrc-2.0" "$HOME/.gtkrc-2.0"
-      echo "deployed ~/.gtkrc-2.0"
-      mkdir -p "$SNAP_DIR/home/.local/bin" "$HOME/.local/bin"
-      [ -f "$HOME/.local/bin/touhou" ] && cp -p "$HOME/.local/bin/touhou" "$SNAP_DIR/home/.local/bin/touhou"
-      cp -p "$REPO/home/.local/bin/touhou" "$HOME/.local/bin/touhou"
-      echo "deployed ~/.local/bin/touhou"
+      for f in "${HOME_FILES[@]}"; do
+        [ -e "$REPO/home/$f" ] || [ -L "$REPO/home/$f" ] || continue
+        if [ -e "$HOME/$f" ] || [ -L "$HOME/$f" ]; then
+          mkdir -p "$SNAP_DIR/home/$(dirname "$f")"
+          cp -pP "$HOME/$f" "$SNAP_DIR/home/$f"
+        fi
+        mkdir -p "$HOME/$(dirname "$f")"
+        cp -pP --remove-destination "$REPO/home/$f" "$HOME/$f"
+        echo "deployed ~/$f"
+      done
+      ;;
+    host)
+      for f in "${HOST_FILES[@]}"; do
+        live="$HOME/.config/$f"
+        if [ -f "$live" ]; then
+          mkdir -p "$SNAP_DIR/config/$(dirname "$f")"
+          cp -p "$live" "$SNAP_DIR/config/$f"
+        fi
+        if [ -f "$REPO/$HOST_DIR/$f" ]; then
+          if [ ! -f "$live" ] || [ "$FORCE" = 1 ]; then
+            mkdir -p "$(dirname "$live")"
+            cp -p "$REPO/$HOST_DIR/$f" "$live"
+            echo "deployed $HOST_NAME's $f"
+          else
+            echo "kept live $f (override with --force)"
+          fi
+        fi
+      done
+      # Fresh machine with nothing saved yet: the compositor configs include
+      # these unconditionally, so make sure they at least exist.
+      for f in "${HOST_PLACEHOLDERS[@]}"; do
+        live="$HOME/.config/$f"
+        if [ ! -e "$live" ] && [ -d "$(dirname "$live")" ]; then
+          : > "$live"
+          echo "created empty $f (configure displays, then ./sync.sh)"
+        fi
+      done
       ;;
     *)
       found=0
       for d in "${CONFIG_DIRS[@]}"; do [ "$t" = "$d" ] && found=1; done
       [ "$found" = 1 ] || { echo "unknown target: $t" >&2; exit 1; }
+      [ -d "$REPO/config/$t" ] || continue # not part of this branch
 
-      mkdir -p "$SNAP_DIR/config/$t"
-      rsync -a "${EXCLUDE_USER[@]}" \
-        "$HOME/.config/$t/" "$SNAP_DIR/config/$t/"
-      rsync -a --delete "${EXCLUDE_USER[@]}" \
-        "$REPO/config/$t/" "$HOME/.config/$t/"
-
-      if [ "$FORCE" = 0 ]; then
-        for p in "${PROTECTED[@]}"; do
-          pt="${p%%:*}"; pf="${p#*:}"
-          [ "$pt" = "$t" ] || continue
-          if [ -f "$SNAP_DIR/config/$t/$pf" ]; then
-            cp -p "$SNAP_DIR/config/$t/$pf" "$HOME/.config/$t/$pf"
-            echo "kept machine-local $t/$pf (override with --force)"
-          fi
-        done
+      mapfile -t hx < <(host_excludes "$t")
+      if [ -d "$HOME/.config/$t" ]; then
+        mkdir -p "$SNAP_DIR/config/$t"
+        rsync -a "${EXCLUDES[@]}" "$HOME/.config/$t/" "$SNAP_DIR/config/$t/"
       fi
+      mkdir -p "$HOME/.config/$t"
+      rsync -a --delete "${EXCLUDES[@]}" "${hx[@]}" \
+        "$REPO/config/$t/" "$HOME/.config/$t/"
       echo "deployed ~/.config/$t"
       ;;
   esac

@@ -1,0 +1,108 @@
+# 🦇 紅魔館 starship prompt 🦇
+# 色を変えたいときは [palettes.koumakan] の値をいじってね
+
+"$schema" = 'https://starship.rs/config-schema.json'
+
+palette = "koumakan"
+add_newline = true
+
+format = """
+[](fg:scarlet)\
+[ 🦇 ](bg:scarlet fg:silver)\
+$username\
+[](fg:scarlet bg:wine)\
+$directory\
+[](fg:wine bg:purple)\
+$git_branch\
+$git_status\
+[](fg:purple bg:night)\
+$nix_shell\
+$python\
+$nodejs\
+$rust\
+[](fg:night)\
+$cmd_duration\
+$fill\
+$time
+$character"""
+
+[palettes.koumakan]
+scarlet = "#b0102a"   # 紅
+wine    = "#5c0f1e"   # ワイン
+purple  = "#6a4a8c"   # 大図書館の紫
+night   = "#1f1424"   # 夜
+silver  = "#d8dbe2"   # 銀のナイフ
+gold    = "#d4af37"   # 懐中時計
+pale    = "#f0b8c4"
+green   = "#6eb478"   # 門番
+
+[username]
+show_always = true
+style_user = "bg:scarlet fg:silver bold"
+style_root = "bg:scarlet fg:gold bold"
+format = "[$user ]($style)"
+
+[directory]
+style = "bg:wine fg:silver bold"
+format = "[ ☾ $path ]($style)"
+home_symbol = "紅魔館"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[directory.substitutions]
+"Documents" = "書斎"
+"Downloads" = "大図書館"
+"Music" = "演奏室"
+"Pictures" = "肖像画"
+"Projects" = "実験室"
+"Games" = "地下室"
+"Videos" = "幻灯"
+
+[git_branch]
+symbol = ""
+style = "bg:purple fg:silver"
+format = "[ $symbol $branch ]($style)"
+
+[git_status]
+style = "bg:purple fg:silver"
+format = "[$all_status$ahead_behind ]($style)"
+
+[nix_shell]
+symbol = "❄"
+style = "bg:night fg:silver"
+format = "[ $symbol 魔法陣:$name ]($style)"
+heuristic = true
+
+[python]
+symbol = ""
+style = "bg:night fg:silver"
+format = "[ $symbol $version ]($style)"
+
+[nodejs]
+symbol = ""
+style = "bg:night fg:silver"
+format = "[ $symbol $version ]($style)"
+
+[rust]
+symbol = ""
+style = "bg:night fg:silver"
+format = "[ $symbol $version ]($style)"
+
+[cmd_duration]
+min_time = 2000
+style = "fg:silver"
+format = " [⏱ 時間停止 $duration]($style)"
+
+[fill]
+symbol = " "
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "fg:gold"
+format = "[ $time ]($style)"
+
+[character]
+success_symbol = "[ 🦇 ❯](bold fg:scarlet)"
+error_symbol = "[ 門番が居眠り中… ❯](bold fg:green)"
+vimcmd_symbol = "[ 🦇 ❮](bold fg:purple)"

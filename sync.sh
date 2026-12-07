@@ -2,33 +2,41 @@
 # Pull the current live configs back into this repo (run from the repo root).
 # Use after ad-hoc GUI edits (nwg-displays, EasyEffects, fcitx5, etc.) to
 # capture the result before committing.
+#
+# The repo copy becomes a mirror of the live one: files deleted live are
+# deleted here too (git keeps the history). Per-machine files go to
+# machines/<hostname>/ instead of config/.
 set -euo pipefail
 cd "$(dirname "$0")"
+source ./targets.sh
 
-RSYNC=(rsync -a
-  --exclude='*backup*'
-  --exclude='*.bak'
-  --exclude='.pre-*'
-  --exclude='cached_layouts'
-  --exclude='*.log'
-  --exclude='easyeffectsrc')
-
-mkdir -p nixos config home
+mkdir -p nixos config home "$HOST_DIR"
 
 # /etc/nixos is root-owned; reading it needs sudo. /etc/nixos is its own git
 # repository, so leave its .git out (it would nest a repo inside nixos/), and
 # write the copies as the invoking user rather than root.
-sudo rsync -rlpt --chown="$(id -u):$(id -g)" \
+sudo rsync -rlpt --delete --chown="$(id -u):$(id -g)" \
   --exclude='.git' --exclude='*backup*' --exclude='result' \
   /etc/nixos/ nixos/
 
-for d in hypr niri kitty noctalia kanshi fcitx5 fontconfig gtk-3.0 gtk-4.0 \
-         qt6ct easyeffects environment.d; do
-  "${RSYNC[@]}" "$HOME/.config/$d/" "config/$d/"
+for d in "${CONFIG_DIRS[@]}"; do
+  [ -d "$HOME/.config/$d" ] || continue
+  mapfile -t hx < <(host_excludes "$d")
+  mkdir -p "config/$d"
+  rsync -a --delete "${EXCLUDES[@]}" "${hx[@]}" "$HOME/.config/$d/" "config/$d/"
 done
 
-cp "$HOME/.gtkrc-2.0" home/.gtkrc-2.0
-mkdir -p home/.local/bin
-cp "$HOME/.local/bin/touhou" home/.local/bin/touhou
+for f in "${HOME_FILES[@]}"; do
+  [ -e "$HOME/$f" ] || [ -L "$HOME/$f" ] || continue
+  mkdir -p "home/$(dirname "$f")"
+  cp -pP "$HOME/$f" "home/$f"
+done
+
+for f in "${HOST_FILES[@]}"; do
+  rm -f "config/$f" # a host file must not linger in the shared tree
+  [ -f "$HOME/.config/$f" ] || continue
+  mkdir -p "$HOST_DIR/$(dirname "$f")"
+  cp -p "$HOME/.config/$f" "$HOST_DIR/$f"
+done
 
 git status --short

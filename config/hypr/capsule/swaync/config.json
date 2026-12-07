@@ -1,0 +1,74 @@
+{
+  "ignore-gtk-theme": true,
+  "positionX": "right",
+  "positionY": "top",
+  "layer": "overlay",
+  "control-center-layer": "top",
+  "layer-shell": true,
+  "layer-shell-cover-screen": false,
+  "cssPriority": "user",
+  "control-center-margin-top": 62,
+  "control-center-margin-bottom": 14,
+  "control-center-margin-right": 16,
+  "control-center-margin-left": 16,
+  "notification-window-width": 370,
+  "control-center-width": 400,
+  "control-center-height": 680,
+  "notification-icon-size": 52,
+  "notification-body-image-height": 100,
+  "notification-body-image-width": 180,
+  "timeout": 7,
+  "timeout-low": 4,
+  "timeout-critical": 0,
+  "fit-to-screen": true,
+  "relative-timestamps": true,
+  "keyboard-shortcuts": true,
+  "notification-grouping": true,
+  "image-visibility": "when-available",
+  "transition-time": 180,
+  "hide-on-clear": false,
+  "hide-on-action": true,
+  "text-empty": "No notifications",
+  "widgets": ["buttons-grid", "volume", "mpris", "dnd", "title", "notifications"],
+  "widget-config": {
+    "buttons-grid": {
+      "buttons-per-row": 3,
+      "actions": [
+        {
+          "label": "  Wi-Fi",
+          "type": "toggle",
+          "active": true,
+          "command": "sh -c 'if [ \"$SWAYNC_TOGGLE_STATE\" = true ]; then nmcli radio wifi on; else nmcli radio wifi off; fi'",
+          "update-command": "sh -c '[ \"$(nmcli radio wifi)\" = enabled ] && echo true || echo false'"
+        },
+        {
+          "label": "󰒲  Lock",
+          "command": "/home/munaoka/.config/hypr/capsule/scripts/lock"
+        },
+        {
+          "label": "  Power",
+          "command": "/home/munaoka/.config/hypr/capsule/scripts/power-menu"
+        }
+      ]
+    },
+    "volume": {
+      "label": "",
+      "show-per-app": true,
+      "show-per-app-label": true,
+      "expand-per-app": false
+    },
+    "mpris": {
+      "blacklist": [],
+      "autohide": true,
+      "show-album-art": "always",
+      "loop-carousel": false
+    },
+    "dnd": {"text": "Do not disturb"},
+    "title": {
+      "text": "Notifications",
+      "clear-all-button": true,
+      "button-text": "Clear"
+    },
+    "notifications": {"vexpand": true}
+  }
+}

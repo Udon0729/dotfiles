@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/capsule"
+exec rofi -show drun -config "$root/rofi/launcher.rasi"

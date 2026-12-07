@@ -1,0 +1,106 @@
+# ◓ ポケモン starship prompt ◓
+# 色を変えたいときは [palettes.pokemon] の値をいじってね
+
+"$schema" = 'https://starship.rs/config-schema.json'
+
+palette = "pokemon"
+add_newline = true
+
+format = """
+[](fg:red)\
+[ 󰐝 ](bg:red fg:white)\
+$username\
+[](fg:red bg:white)\
+$directory\
+[](fg:white bg:yellow)\
+$git_branch\
+$git_status\
+[](fg:yellow bg:blue)\
+$nix_shell\
+$python\
+$nodejs\
+$rust\
+[](fg:blue)\
+$cmd_duration\
+$fill\
+$time
+$character"""
+
+[palettes.pokemon]
+red    = "#e3350d"   # モンスターボールの赤
+white  = "#f0f0f0"
+black  = "#222224"
+yellow = "#ffcb05"   # でんき
+blue   = "#3d7dca"   # みず
+green  = "#5ac864"   # HPバー
+
+[username]
+show_always = true
+style_user = "bg:red fg:white bold"
+style_root = "bg:red fg:yellow bold"
+format = "[$user ]($style)"
+
+[directory]
+style = "bg:white fg:black bold"
+format = "[ 󰋜 $path ]($style)"
+home_symbol = "じぶんのいえ"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[directory.substitutions]
+"Documents" = "ずかん"
+"Downloads" = "パソコン"
+"Music" = "ラジオ"
+"Pictures" = "アルバム"
+"Projects" = "ジム"
+"Games" = "ゲームコーナー"
+"Videos" = "テレビ"
+
+[git_branch]
+symbol = ""
+style = "bg:yellow fg:black"
+format = "[ $symbol $branch ]($style)"
+
+[git_status]
+style = "bg:yellow fg:black"
+format = "[$all_status$ahead_behind ]($style)"
+
+[nix_shell]
+symbol = "❄"
+style = "bg:blue fg:white"
+format = "[ $symbol $name ]($style)"
+heuristic = true
+
+[python]
+symbol = ""
+style = "bg:blue fg:white"
+format = "[ $symbol $version ]($style)"
+
+[nodejs]
+symbol = ""
+style = "bg:blue fg:white"
+format = "[ $symbol $version ]($style)"
+
+[rust]
+symbol = ""
+style = "bg:blue fg:white"
+format = "[ $symbol $version ]($style)"
+
+[cmd_duration]
+min_time = 2000
+style = "fg:yellow"
+format = " [⏳ $duration かかった]($style)"
+
+[fill]
+symbol = " "
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "fg:blue"
+format = "[ $time ]($style)"
+
+[character]
+success_symbol = "[ 󰐝 ❯](bold fg:red)"
+error_symbol = "[ めのまえが まっくらに なった！ ❯](bold fg:blue)"
+vimcmd_symbol = "[ 󰐝 ❮](bold fg:green)"

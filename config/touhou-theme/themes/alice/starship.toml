@@ -1,0 +1,107 @@
+# ☽ 久遠寺有珠 starship prompt ☽ (魔法使いの夜)
+# 青子と違って塗りつぶしは使わない。童話の頁のように静かな細い線だけ。
+# 色を変えたいときは [palettes.alice] の値をいじってね
+
+"$schema" = 'https://starship.rs/config-schema.json'
+
+palette = "alice"
+add_newline = true
+
+format = """
+[❦ ](fg:gold)\
+$username\
+[ ・ ](fg:dim)\
+$directory\
+$git_branch\
+$git_status\
+$nix_shell\
+$python\
+$nodejs\
+$rust\
+$cmd_duration\
+[ ](fg:dim)\
+$fill\
+$time
+$character"""
+
+[palettes.alice]
+gold   = "#c9a86a"   # 月の油
+violet = "#9a7fc0"   # 菫色の夜
+robin  = "#6f8fc8"   # 青い駒鳥
+rose   = "#b8475e"   # 薔薇
+moss   = "#7fa98a"   # 名無しの森
+pale   = "#ddd6e4"   # 月明かり
+dim    = "#544c66"
+
+[username]
+show_always = true
+style_user = "fg:pale italic"
+style_root = "fg:rose bold italic"
+format = "[$user]($style)"
+
+[directory]
+style = "fg:gold bold"
+format = "[$path]($style)"
+home_symbol = "久遠寺邸"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[directory.substitutions]
+"Documents" = "書斎"
+"Downloads" = "郵便受け"
+"Music" = "オルゴール"
+"Pictures" = "絵本"
+"Projects" = "童話"
+"Games" = "遊戯室"
+"Videos" = "幻灯機"
+
+[git_branch]
+symbol = "❧"
+style = "fg:violet"
+format = "[ ─ ](fg:dim)[$symbol $branch]($style)"
+
+[git_status]
+style = "fg:rose"
+format = "[ $all_status$ahead_behind]($style)"
+
+[nix_shell]
+symbol = "✧"
+style = "fg:robin"
+format = "[ ─ ](fg:dim)[$symbol 童話:$name]($style)"
+heuristic = true
+
+[python]
+symbol = "py"
+style = "fg:moss"
+format = "[ ─ ](fg:dim)[$symbol $version]($style)"
+
+[nodejs]
+symbol = "js"
+style = "fg:moss"
+format = "[ ─ ](fg:dim)[$symbol $version]($style)"
+
+[rust]
+symbol = "rs"
+style = "fg:moss"
+format = "[ ─ ](fg:dim)[$symbol $version]($style)"
+
+[cmd_duration]
+min_time = 2000
+style = "fg:robin italic"
+format = "[ ─ ](fg:dim)[お茶の時間 $duration]($style)"
+
+[fill]
+symbol = "┄"
+style = "fg:#2a2436"
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "fg:violet"
+format = "[ ☽ $time ]($style)"
+
+[character]
+success_symbol = "[ ☽ ›](fg:gold)"
+# 台詞は TYPE-MOON Wiki「久遠寺有珠」名台詞 より
+error_symbol = "[ 「これ、わたしのだから」 ›](fg:rose)"
+vimcmd_symbol = "[ ☽ ‹](fg:violet)"

@@ -1,0 +1,48 @@
+// ☯ 博麗神社 fastfetch ☯
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file-raw",
+    "source": "~/.config/touhou-theme/current/logo.txt",
+    "width": 32,
+    "height": 16,
+    "padding": { "top": 1, "left": 2, "right": 3 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": { "keys": "38;2;222;41;56", "title": "38;2;222;41;56" }
+  },
+  "modules": [
+    {
+      "type": "title",
+      "format": "{#1;38;2;222;41;56}{user-name}{#0}{#38;2;201;161;74} ＠ {#1;38;2;248;244;236}幻想郷"
+    },
+    { "type": "custom", "format": "{#38;2;201;161;74}────────── ⛩ ──────────" },
+    { "type": "os",       "key": "⛩ 幻想郷　　　" },
+    { "type": "kernel",   "key": "⛩ 博麗大結界　" },
+    { "type": "uptime",   "key": "⛩ 滞在時間　　" },
+    { "type": "packages", "key": "✦ スペルカード" },
+    { "type": "shell",    "key": "✦ 式神　　　　" },
+    { "type": "wm",       "key": "✦ 神社　　　　" },
+    { "type": "terminal", "key": "✦ 陰陽玉　　　" },
+    { "type": "cpu",      "key": "✦ 八卦炉　　　" },
+    { "type": "gpu",      "key": "✦ 弾幕　　　　" },
+    { "type": "memory",   "key": "✦ 霊力　　　　" },
+    { "type": "disk",     "key": "✦ スキマ　　　", "folders": "/" },
+    { "type": "custom", "format": "{#38;2;201;161;74}────────── ⛩ ──────────" },
+    {
+      "type": "command",
+      "key": "☯ おみくじ　　",
+      "keyColor": "38;2;201;161;74",
+      "text": "echo \"$OMIKUJI_CARD\""
+    },
+    {
+      "type": "command",
+      "key": "　 御神託　　",
+      "keyColor": "38;2;201;161;74",
+      "text": "echo \"$OMIKUJI_WORD\""
+    },
+    "break",
+    { "type": "colors", "symbol": "circle", "paddingLeft": 2 }
+  ]
+}

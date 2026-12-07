@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/capsule"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-capsule"
+generated="$root/generated"
+theme_file="$state_dir/theme"
+wallpaper_file="$state_dir/wallpaper"
+wallpaper_index_file="$state_dir/wallpaper-index"
+
+mkdir -p "$state_dir" "$generated"
+
+colors_for() {
+  case "$1" in
+    anime)             printf '%s %s %s\n' 171b22 8bd5ca cad3f5 ;;
+    ariadne)           printf '%s %s %s\n' 161b22 80cbc4 d7e0e8 ;;
+    catppuccin)        printf '%s %s %s\n' 151922 89dceb cdd6f4 ;;
+    e-ink)             printf '%s %s %s\n' f1f1ef 777b7d 1a1c1d ;;
+    everforest)        printf '%s %s %s\n' 202722 a7c080 d3c6aa ;;
+    gruvbox)           printf '%s %s %s\n' 1d2021 b8bb26 ebdbb2 ;;
+    gruvbox-material)  printf '%s %s %s\n' 1d2021 d8a657 d4be98 ;;
+    horizon)           printf '%s %s %s\n' 1c1e26 29d398 d5d8da ;;
+    industrial)        printf '%s %s %s\n' 090b0c 8b949e d0d5da ;;
+    kanagawa)          printf '%s %s %s\n' 1f1f28 7e9cd8 dcd7ba ;;
+    material-you)      printf '%s %s %s\n' 251b1d efb8c8 f0dfe3 ;;
+    nightfox)          printf '%s %s %s\n' 192330 63cdcf cdcecf ;;
+    noir)              printf '%s %s %s\n' 101214 b8c4c8 e5e9ea ;;
+    nord)              printf '%s %s %s\n' 242933 88c0d0 d8dee9 ;;
+    rose-pine)         printf '%s %s %s\n' 191724 ebbcba e0def4 ;;
+    tokyo-night)       printf '%s %s %s\n' 16161e 7dcfff c0caf5 ;;
+    vita-palenight)    printf '%s %s %s\n' 292d3e 82aaff d0d0e0 ;;
+    oxocarbon)         printf '%s %s %s\n' 161616 78a9ff f2f4f8 ;;
+    *) return 1 ;;
+  esac
+}
+
+current_theme() {
+  local value="catppuccin"
+  if [[ -s "$theme_file" ]]; then
+    IFS= read -r value < "$theme_file"
+  fi
+  if ! colors_for "$value" >/dev/null; then
+    value="catppuccin"
+  fi
+  printf '%s\n' "$value"
+}
+
+apply_theme() {
+  local name="$1" surface accent text
+  read -r surface accent text < <(colors_for "$name")
+  printf '%s\n' "$name" > "$theme_file"
+
+  printf '%s\n' \
+    '* {' \
+    "  capsule-bg: #${surface}f2;" \
+    "  capsule-surface: #${surface}e8;" \
+    "  capsule-fg: #${text};" \
+    "  capsule-muted: #${text}8c;" \
+    "  capsule-accent: #${accent};" \
+    "  capsule-border: #${text}22;" \
+    '}' > "$generated/colors.rasi"
+
+  printf '%s\n' \
+    "@define-color capsule_bg #${surface};" \
+    "@define-color capsule_fg #${text};" \
+    "@define-color capsule_accent #${accent};" \
+    "@define-color capsule_border #${text};" > "$generated/colors.css"
+
+  printf '%s\n' \
+    "background #${surface}" \
+    "foreground #${text}" \
+    "cursor #${accent}" \
+    "selection_background #${accent}" \
+    "selection_foreground #${surface}" > "$generated/kitty-colors.conf"
+
+  # Keep Ghostty's standalone config in lockstep with Capsule Kitty colors.
+  printf '%s\n' \
+    "background = #${surface}" \
+    "foreground = #${text}" \
+    "cursor-color = #${accent}" \
+    "cursor-text = #${surface}" \
+    "selection-background = #${accent}" \
+    "selection-foreground = #${surface}" > "$generated/ghostty-colors.conf"
+
+  if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    hyprctl keyword general:col.active_border "rgba(${accent}dd)" >/dev/null 2>&1 || true
+    hyprctl keyword general:col.inactive_border "rgba(${text}22)" >/dev/null 2>&1 || true
+  fi
+  swaync-client --skip-wait --reload-css >/dev/null 2>&1 || true
+}
+
+case "${1:-}" in
+  get-theme)
+    current_theme
+    ;;
+  set-theme)
+    name="${2:-}"
+    colors_for "$name" >/dev/null || {
+      printf 'unknown capsule theme: %s\n' "$name" >&2
+      exit 2
+    }
+    apply_theme "$name"
+    ;;
+  initialize)
+    apply_theme "$(current_theme)"
+    [[ -s "$wallpaper_index_file" ]] || printf '0\n' > "$wallpaper_index_file"
+    ;;
+  get-wallpaper)
+    [[ -s "$wallpaper_file" ]] && read -r value < "$wallpaper_file" && printf '%s\n' "$value"
+    ;;
+  get-wallpaper-index)
+    if [[ -s "$wallpaper_index_file" ]]; then
+      read -r value < "$wallpaper_index_file"
+      printf '%s\n' "$value"
+    else
+      printf '0\n'
+    fi
+    ;;
+  set-wallpaper-state)
+    printf '%s\n' "${2:?wallpaper path required}" > "$wallpaper_file"
+    printf '%s\n' "${3:-0}" > "$wallpaper_index_file"
+    ;;
+  *)
+    printf 'usage: %s {initialize|get-theme|set-theme NAME|get-wallpaper|get-wallpaper-index|set-wallpaper-state PATH INDEX}\n' "$0" >&2
+    exit 2
+    ;;
+esac

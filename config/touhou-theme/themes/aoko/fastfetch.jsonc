@@ -1,0 +1,39 @@
+// ✦ 蒼崎青子 fastfetch ✦ (魔法使いの夜)
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file-raw",
+    "source": "~/.config/touhou-theme/current/logo.txt",
+    "width": 32,
+    "height": 16,
+    "padding": { "top": 1, "left": 2, "right": 3 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": { "keys": "38;2;74;158;255", "title": "38;2;74;158;255" }
+  },
+  "modules": [
+    {
+      "type": "title",
+      "format": "{#1;38;2;74;158;255}{user-name}{#0}{#38;2;224;106;84} ＠ {#1;38;2;240;246;255}三咲町"
+    },
+    { "type": "custom", "format": "{#38;2;98;212;255}━━━━━━━━━━ ✦ ━━━━━━━━━━" },
+    { "type": "os",       "key": "✦ 三咲町　　　" },
+    { "type": "kernel",   "key": "✦ 魔術刻印　　" },
+    { "type": "uptime",   "key": "✦ 夜更かし　　" },
+    { "type": "packages", "key": "★ 魔弾　　　　", "keyColor": "38;2;98;212;255", "format": "{all} 発 装填済み" },
+    { "type": "shell",    "key": "★ 詠唱　　　　", "keyColor": "38;2;98;212;255" },
+    { "type": "wm",       "key": "★ 結界　　　　", "keyColor": "38;2;98;212;255" },
+    { "type": "terminal", "key": "★ 工房　　　　", "keyColor": "38;2;242;178;92" },
+    { "type": "cpu",      "key": "★ 魔術回路　　", "keyColor": "38;2;224;106;84" },
+    { "type": "gpu",      "key": "★ 第五魔法　　" },
+    { "type": "memory",   "key": "★ 魔力　　　　", "keyColor": "38;2;224;106;84" },
+    { "type": "disk",     "key": "★ 屋根裏　　　", "keyColor": "38;2;242;178;92", "folders": "/" },
+    { "type": "custom", "format": "{#38;2;98;212;255}━━━━━━━━━━ ✦ ━━━━━━━━━━" },
+    // 台詞は TYPE-MOON Wiki「蒼崎青子」名台詞 (魔法使いの夜・導入) より
+    { "type": "custom", "format": "{#38;2;240;246;255}「傲慢で貪欲で、壊すことしか能のない、私はきっと狼だ。」" },
+    { "type": "custom", "format": "{#38;2;106;125;168}　── 蒼崎青子　魔法使いの夜 / WITCH ON THE HOLY NIGHT" },
+    "break",
+    { "type": "colors", "symbol": "circle", "paddingLeft": 2 }
+  ]
+}

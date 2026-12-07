@@ -1,0 +1,107 @@
+# 🐸 守矢神社 starship prompt 🐍
+# 色を変えたいときは [palettes.moriya] の値をいじってね
+
+"$schema" = 'https://starship.rs/config-schema.json'
+
+palette = "moriya"
+add_newline = true
+
+format = """
+[](fg:green)\
+[ 🐸 ](bg:green fg:white)\
+$username\
+[](fg:green bg:sky)\
+$directory\
+[](fg:sky bg:vermilion)\
+$git_branch\
+$git_status\
+[](fg:vermilion bg:mountain)\
+$nix_shell\
+$python\
+$nodejs\
+$rust\
+[](fg:mountain)\
+$cmd_duration\
+$fill\
+$time
+$character"""
+
+[palettes.moriya]
+green     = "#3f9a55"   # 風祝の緑
+sky       = "#4a90d9"   # 山の空
+vermilion = "#c8553d"   # 御柱・注連縄の朱
+mountain  = "#24302a"   # 妖怪の山
+gold      = "#bea050"   # 鉄の輪
+white     = "#f5f5f0"
+lightgreen = "#8fd49a"
+
+[username]
+show_always = true
+style_user = "bg:green fg:white bold"
+style_root = "bg:green fg:gold bold"
+format = "[$user ]($style)"
+
+[directory]
+style = "bg:sky fg:white bold"
+format = "[ ⛩ $path ]($style)"
+home_symbol = "守矢神社"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[directory.substitutions]
+"Documents" = "社務所"
+"Downloads" = "奉納"
+"Music" = "神楽殿"
+"Pictures" = "絵馬"
+"Projects" = "御柱祭"
+"Games" = "河童の工房"
+"Videos" = "幻灯"
+
+[git_branch]
+symbol = ""
+style = "bg:vermilion fg:white"
+format = "[ $symbol $branch ]($style)"
+
+[git_status]
+style = "bg:vermilion fg:white"
+format = "[$all_status$ahead_behind ]($style)"
+
+[nix_shell]
+symbol = "❄"
+style = "bg:mountain fg:white"
+format = "[ $symbol 神域:$name ]($style)"
+heuristic = true
+
+[python]
+symbol = ""
+style = "bg:mountain fg:white"
+format = "[ $symbol $version ]($style)"
+
+[nodejs]
+symbol = ""
+style = "bg:mountain fg:white"
+format = "[ $symbol $version ]($style)"
+
+[rust]
+symbol = ""
+style = "bg:mountain fg:white"
+format = "[ $symbol $version ]($style)"
+
+[cmd_duration]
+min_time = 2000
+style = "fg:sky"
+format = " [✨ 奇跡待ち $duration]($style)"
+
+[fill]
+symbol = " "
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "fg:lightgreen"
+format = "[ $time ]($style)"
+
+[character]
+success_symbol = "[ 🐸 ❯](bold fg:green)"
+error_symbol = "[ 祟られた！ ❯](bold fg:vermilion)"
+vimcmd_symbol = "[ 🐍 ❮](bold fg:sky)"

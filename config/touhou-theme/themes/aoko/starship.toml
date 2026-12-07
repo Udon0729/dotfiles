@@ -1,0 +1,105 @@
+# ✦ 蒼崎青子 starship prompt ✦ (魔法使いの夜)
+# 色を変えたいときは [palettes.aoko] の値をいじってね
+
+"$schema" = 'https://starship.rs/config-schema.json'
+
+palette = "aoko"
+add_newline = true
+
+format = """
+[ ✦ ](bg:azure fg:white bold)\
+$username\
+$directory\
+$git_branch\
+$git_status\
+$nix_shell\
+$python\
+$nodejs\
+$rust\
+[▌](fg:spark)\
+$cmd_duration\
+$fill\
+$time
+$character"""
+
+[palettes.aoko]
+azure  = "#1f6fd6"   # 魔弾の青
+deep   = "#143c80"   # 夜空
+auburn = "#a8432f"   # 赤茶の髪
+navy   = "#16203a"   # 冬の夜
+white  = "#f0f6ff"
+spark  = "#62d4ff"   # 魔力の光
+orange = "#f2a03d"   # 姉 (橙子) の色
+dim    = "#6a7da8"
+
+[username]
+show_always = true
+style_user = "bg:azure fg:white bold"
+style_root = "bg:azure fg:orange bold"
+format = "[$user ]($style)"
+
+[directory]
+style = "bg:deep fg:white bold"
+format = "[ ★ $path ]($style)"
+home_symbol = "三咲町"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[directory.substitutions]
+"Documents" = "生徒会室"
+"Downloads" = "商店街"
+"Music" = "ギター"
+"Pictures" = "アルバム"
+"Projects" = "工房"
+"Games" = "遊園地"
+"Videos" = "映画館"
+
+[git_branch]
+symbol = "⎇"
+style = "bg:auburn fg:white"
+format = "[ $symbol $branch ]($style)"
+
+[git_status]
+style = "bg:auburn fg:white"
+format = "[$all_status$ahead_behind ]($style)"
+
+[nix_shell]
+symbol = "❄"
+style = "bg:navy fg:spark"
+format = "[ $symbol 結界:$name ]($style)"
+heuristic = true
+
+[python]
+symbol = "py"
+style = "bg:navy fg:white"
+format = "[ $symbol $version ]($style)"
+
+[nodejs]
+symbol = "js"
+style = "bg:navy fg:white"
+format = "[ $symbol $version ]($style)"
+
+[rust]
+symbol = "rs"
+style = "bg:navy fg:white"
+format = "[ $symbol $version ]($style)"
+
+[cmd_duration]
+min_time = 2000
+style = "fg:spark"
+format = " [✧ 魔術回路 $duration]($style)"
+
+[fill]
+symbol = " "
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "fg:dim"
+format = "[ $time ]($style)"
+
+[character]
+success_symbol = "[ ✦ ❯](bold fg:spark)"
+# 台詞は TYPE-MOON Wiki「蒼崎青子」名台詞 (魔法使いの夜) より
+error_symbol = "[ 「私は、私の感情を乱す相手が敵なのよ」 ❯](bold fg:orange)"
+vimcmd_symbol = "[ ✦ ❮](bold fg:auburn)"

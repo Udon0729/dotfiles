@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/capsule"
+wallpaper_dir="$HOME/Pictures/Wallpapers/SaneAspect-Reconstruction"
+default_wallpaper="$wallpaper_dir/01-utility-lines.jpg"
+statectl="$root/scripts/statectl"
+current_link="$root/current-wallpaper"
+
+path="${1:-}"
+index="${2:-0}"
+
+if [[ -z "$path" || "$path" == "--restore" ]]; then
+  path="$($statectl get-wallpaper 2>/dev/null || true)"
+  index="$($statectl get-wallpaper-index 2>/dev/null || printf '0')"
+fi
+
+if [[ -z "$path" || ! -f "$path" ]]; then
+  path="$default_wallpaper"
+  index=0
+fi
+
+case "$path" in
+  "$wallpaper_dir"/*) ;;
+  *)
+    printf 'refusing wallpaper outside %s: %s\n' "$wallpaper_dir" "$path" >&2
+    exit 2
+    ;;
+esac
+
+ln -sfn "$path" "$current_link"
+"$statectl" set-wallpaper-state "$path" "$index"
+
+for _attempt in $(seq 1 40); do
+  if awww query >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.1
+done
+
+if awww query >/dev/null 2>&1; then
+  awww img "$path" \
+    --resize crop \
+    --crop-gravity center \
+    --transition-type grow \
+    --transition-pos 0.5,0.08 \
+    --transition-duration 0.85 \
+    --transition-fps 120 \
+    --transition-bezier 0.05,0.9,0.1,1 >/dev/null
+fi

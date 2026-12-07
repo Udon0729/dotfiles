@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/capsule"
+target="hyprland-capsule.target"
+
+case "${1:-}" in
+  start)
+    export GTK_IM_MODULE=fcitx
+    export QT_IM_MODULE=fcitx
+    export XMODIFIERS=@im=fcitx
+    export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Hyprland}"
+    export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-Hyprland}"
+    export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+
+    systemctl --user import-environment \
+      DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
+      XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+      GTK_IM_MODULE QT_IM_MODULE XMODIFIERS
+
+    if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+      dbus-update-activation-environment --systemd \
+        DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
+        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+        GTK_IM_MODULE QT_IM_MODULE XMODIFIERS
+    fi
+
+    "$root/scripts/statectl" initialize
+    systemctl --user daemon-reload
+    systemctl --user stop hyprland-ilyamiro.target hyprland-meridian.target >/dev/null 2>&1 || true
+    systemctl --user start "$target"
+    "$root/scripts/set-wallpaper" --restore
+    ;;
+  stop)
+    systemctl --user stop "$target" >/dev/null 2>&1 || true
+    ;;
+  *)
+    printf 'usage: %s {start|stop}\n' "$0" >&2
+    exit 2
+    ;;
+esac

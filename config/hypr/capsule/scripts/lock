@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# スクリーンロック (Super+L / hypridle / Ukishima から呼ばれる)
+#   lock            … qylock のテーマでロック。起動に失敗したら従来の hyprlock に切り替える
+#   lock --unlock   … 外から解錠 (SSH から締め出されたとき用)
+# テーマは ~/.local/share/qylock-trial/lock-themes に並べた中から毎回ランダムに選ぶ。
+# 試すには ~/.local/share/qylock-trial/preview <テーマ名>。QYLOCK_THEME=<名前> で固定もできる。
+set -uo pipefail
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/capsule"
+qy="$HOME/.local/share/qylock-trial"
+pick_theme() {
+  local list="$qy/lock-themes" t
+  t=$(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$list" 2>/dev/null | shuf -n1)
+  printf '%s\n' "${t:-pixel-emerald-dark}"
+}
+QYLOCK_THEME="${QYLOCK_THEME:-$(pick_theme)}"
+
+if [[ ${1-} == --unlock ]]; then
+  quickshell -p "$qy/local/lock_shell.qml" ipc call lock unlock 2>/dev/null
+  pkill -USR1 -x hyprlock
+  exit 0
+fi
+
+# すでにロック中なら何もしない
+pgrep -x hyprlock >/dev/null && exit 0
+pgrep -f "quickshell -p $qy/local/lock_shell[.]qml" >/dev/null && exit 0
+
+inhibit=(systemd-inhibit --what=idle:sleep --who=Lockscreen
+         --why='keep the session awake while locked' --mode=block)
+fallback=("${inhibit[@]}" hyprlock --config "$root/hyprlock.conf")
+
+theme_path="$qy/local/themes_link/$QYLOCK_THEME" shell_dir="$qy/local"
+if [[ ! -f $theme_path/Main.qml ]]; then
+  QYLOCK_THEME=pixel-emerald-dark theme_path="$qy/local/themes_link/$QYLOCK_THEME"
+fi
+if [[ ! -f $theme_path/Main.qml || ! -f $qy/local/lock_shell.qml ]]; then
+  exec "${fallback[@]}"
+fi
+
+export QS_THEME="$QYLOCK_THEME" QS_THEME_PATH="$theme_path"
+export QML2_IMPORT_PATH="$qy/ls/imports"
+export QML_IMPORT_PATH="$qy/ls/imports:$qy/gc-qt5compat/lib/qt-6/qml:$qy/gc-qtsvg/lib/qt-6/qml"
+export QML_XHR_ALLOW_FILE_READ=1 XDG_SESSION_TYPE=wayland
+export QT_IM_MODULE=          # パスワード欄に IME を挟まない
+
+"${inhibit[@]}" quickshell -p "$qy/local/lock_shell.qml"
+rc=$?
+# 読み込み失敗やクラッシュで落ちたときは、開けっぱなしにせず hyprlock で閉じ直す
+(( rc == 0 )) || exec "${fallback[@]}"

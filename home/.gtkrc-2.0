@@ -9,6 +9,6 @@ gtk-cursor-blink=1
 gtk-cursor-theme-size=24
 gtk-cursor-theme-name="breeze_cursors"
 gtk-sound-theme-name="ocean"
-gtk-icon-theme-name="breeze-dark"
+gtk-icon-theme-name="pixelitos-dark"
 gtk-font-name="Noto Sans,  10"
 

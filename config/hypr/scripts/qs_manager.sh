@@ -61,13 +61,15 @@ NETWORK_MODE_FILE="$QS_NETWORK_CACHE/mode"
 MANIFEST="$THUMB_DIR/.manifest"
 
 # -----------------------------------------------------------------------------
-# ZOMBIE WATCHDOG
-# Only runs on slow path — not on every workspace switch
+# SHELL LIFECYCLE
+# systemd owns the long-lived Ilyamiro shell.  Do not launch a second
+# quickshell process from this helper: an old watchdog here could race the
+# systemd unit and leave two Shell.qml instances running.
 # -----------------------------------------------------------------------------
 
-if ! pgrep -f "quickshell.*Shell.qml" >/dev/null; then
-    quickshell -p "$SHELL_QML_PATH" >/dev/null 2>&1 &
-    disown
+QUICKSHELL_UNIT="hyprland-ilyamiro-quickshell.service"
+if ! systemctl --user is-active --quiet "$QUICKSHELL_UNIT"; then
+    systemctl --user start "$QUICKSHELL_UNIT" >/dev/null 2>&1 || true
 fi
 
 # -----------------------------------------------------------------------------

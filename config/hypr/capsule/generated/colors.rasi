@@ -1,0 +1,8 @@
+* {
+  capsule-bg: #151922f2;
+  capsule-surface: #151922e8;
+  capsule-fg: #cdd6f4;
+  capsule-muted: #cdd6f48c;
+  capsule-accent: #89dceb;
+  capsule-border: #cdd6f422;
+}

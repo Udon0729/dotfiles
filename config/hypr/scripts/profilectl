@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+hypr_root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+selector="$hypr_root/shell_profile.lua"
+
+usage() {
+    printf 'usage: %s {current|list|set <capsule|ilyamiro|meridian>}\n' "$0" >&2
+}
+
+current_profile() {
+    sed -n 's/^local active_profile = "\([^"]*\)".*/\1/p' "$selector" | head -n 1
+}
+
+case "${1:-}" in
+    current)
+        current_profile
+        ;;
+
+    list)
+        printf '%s\n' capsule ilyamiro meridian
+        ;;
+
+    set)
+        profile="${2:-}"
+        case "$profile" in
+            capsule|ilyamiro|meridian)
+                ;;
+            *)
+                printf 'unsupported profile: %s\n' "$profile" >&2
+                usage
+                exit 2
+                ;;
+        esac
+
+        if [ ! -f "$hypr_root/profiles/$profile.lua" ]; then
+            printf 'profile file is missing: %s\n' "$hypr_root/profiles/$profile.lua" >&2
+            exit 1
+        fi
+
+        sed -i "s/^local active_profile = .*/local active_profile = \"$profile\"/" "$selector"
+        printf 'selected Hyprland profile for the next startup: %s\n' "$profile"
+        printf '%s\n' 'Log out and select the Hyprland session again from SDDM to apply it.'
+        ;;
+
+    *)
+        usage
+        exit 2
+        ;;
+esac

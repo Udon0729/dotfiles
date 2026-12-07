@@ -1,0 +1,107 @@
+# ☯ 博麗神社 starship prompt ☯
+# 色を変えたいときは [palettes.hakurei] の値をいじってね
+
+"$schema" = 'https://starship.rs/config-schema.json'
+
+palette = "hakurei"
+add_newline = true
+
+format = """
+[](fg:red)\
+[ ☯ ](bg:red fg:white)\
+$username\
+[](fg:red bg:white)\
+$directory\
+[](fg:white bg:gold)\
+$git_branch\
+$git_status\
+[](fg:gold bg:ink)\
+$nix_shell\
+$python\
+$nodejs\
+$rust\
+[](fg:ink)\
+$cmd_duration\
+$fill\
+$time
+$character"""
+
+[palettes.hakurei]
+red    = "#de2938"   # 紅
+white  = "#f8f4ec"   # 白
+gold   = "#c9a14a"   # 金の飾り
+ink    = "#3a2a2e"   # 墨
+text   = "#2b1a1e"
+pale   = "#f3b5ba"
+green  = "#7bc47f"
+
+[username]
+show_always = true
+style_user = "bg:red fg:white bold"
+style_root = "bg:red fg:gold bold"
+format = "[$user ]($style)"
+
+[directory]
+style = "bg:white fg:red bold"
+format = "[ ⛩ $path ]($style)"
+home_symbol = "博麗神社"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[directory.substitutions]
+"Documents" = "書庫"
+"Downloads" = "賽銭箱"
+"Music" = "騒霊楽団"
+"Pictures" = "文々。写真"
+"Projects" = "異変"
+"Games" = "弾幕"
+"Videos" = "幻灯"
+
+[git_branch]
+symbol = ""
+style = "bg:gold fg:text"
+format = "[ $symbol $branch ]($style)"
+
+[git_status]
+style = "bg:gold fg:text"
+format = "[$all_status$ahead_behind ]($style)"
+
+[nix_shell]
+symbol = "❄"
+style = "bg:ink fg:white"
+format = "[ $symbol 結界:$name ]($style)"
+heuristic = true
+
+[python]
+symbol = ""
+style = "bg:ink fg:white"
+format = "[ $symbol $version ]($style)"
+
+[nodejs]
+symbol = ""
+style = "bg:ink fg:white"
+format = "[ $symbol $version ]($style)"
+
+[rust]
+symbol = ""
+style = "bg:ink fg:white"
+format = "[ $symbol $version ]($style)"
+
+[cmd_duration]
+min_time = 2000
+style = "fg:gold"
+format = " [詠唱 $duration]($style)"
+
+[fill]
+symbol = " "
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "fg:pale"
+format = "[ $time ]($style)"
+
+[character]
+success_symbol = "[ ☯ ❯](bold fg:red)"
+error_symbol = "[ 被弾！ ❯](bold fg:gold)"
+vimcmd_symbol = "[ ☯ ❮](bold fg:green)"

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/capsule"
+exec wlogout --layout "$root/wlogout/layout" --css "$root/wlogout/style.css" --buttons-per-row 5 --no-span

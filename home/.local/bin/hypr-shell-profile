@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -eu
+
+profile="${1:-status}"
+hypr_root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+selector="$hypr_root/shell_profile.lua"
+
+write_selector() {
+  module="$1"
+  temp_file="$(mktemp "$hypr_root/.shell-profile.XXXXXX")"
+  trap 'rm -f "$temp_file"' EXIT
+  printf 'require("%s")\n' "$module" > "$temp_file"
+  mv "$temp_file" "$selector"
+  trap - EXIT
+}
+
+case "$profile" in
+  ilyamiro)
+    write_selector "ilyamiro"
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+      "$hypr_root/meridian/scripts/session" stop || true
+      "$hypr_root/ilyamiro/session" start
+      hyprctl reload
+    fi
+    ;;
+
+  meridian)
+    write_selector "meridian"
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+      "$hypr_root/ilyamiro/session" stop || true
+      "$hypr_root/meridian/scripts/session" start
+      hyprctl reload
+    fi
+    ;;
+
+  status)
+    if [ -f "$selector" ]; then
+      sed -n 's/^require("\([^"]*\)")$/\1/p' "$selector"
+    else
+      printf 'meridian\n'
+    fi
+    ;;
+
+  *)
+    printf 'usage: %s {ilyamiro|meridian|status}\n' "$0" >&2
+    exit 2
+    ;;
+esac

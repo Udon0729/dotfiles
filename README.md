@@ -8,12 +8,10 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 | パス | 実体 | 管理対象 |
 |---|---|---|
 | `nixos/` | `/etc/nixos` のコピー | flake (下の「NixOS 構成」を参照) |
-| `config/hypr/` | `~/.config/hypr` | Hyprland rice (Lua + Quickshell)。現在アクティブなプロファイルは `ilyamiro.lua` |
-| `config/niri/` | `~/.config/niri` | Niri + Noctalia v5 (cfg/*.kdl 分割構成) |
-| `config/noctalia/` | `~/.config/noctalia` | Noctalia シェル本体設定 |
-| `config/kitty/` | `~/.config/kitty` | 端末テーマ (transparency include) |
-| `config/` その他 | `~/.config/*` | kanshi, fcitx5, fontconfig, gtk-3.0/4.0, qt6ct, easyeffects の EQ プリセット, environment.d |
-| `home/.gtkrc-2.0` | `~/.gtkrc-2.0` | GTK2 テーマ |
+| `config/<名前>/` | `~/.config/<名前>` | Hyprland (Lua + Quickshell)、Niri + Noctalia、kitty、ghostty、fcitx5、GTK/Qt テーマ、EasyEffects、touhou-theme、tmux、zed など。一覧は `targets.sh` の `CONFIG_DIRS` |
+| `home/` | `~/` | `.bashrc`、`.profile`、`.gtkrc-2.0`、`.config/starship.toml`、`.local/bin` のスクリプト (`HOME_FILES`) |
+| `machines/<ホスト名>/config/` | `~/.config` の一部 | 機体ごとのモニター配置など (`HOST_FILES`)。ホスト間で共有しない |
+| `targets.sh` | — | `sync.sh` と `deploy.sh` が共有する管理対象の定義 |
 
 ## NixOS 構成
 
@@ -49,9 +47,18 @@ git add -A
 sudo nixos-rebuild boot --flake .#<ホスト名>   # 再起動後に有効になる
 ```
 
-その後 `./deploy.sh` でユーザー設定 (`~/.config`) を反映する。モニター構成
-(`hypr/monitors.lua`, `niri/monitor.kdl`, kanshi) は機体ごとに作り直す。
-API キーなどの `.env` は追跡していないので手で置く。
+再起動後:
+
+```sh
+sudo tailscale up            # tailnet に参加 (Tailscale SSH が使えるようになる)
+cd ~/dotfiles && ./deploy.sh # ユーザー設定を反映
+# nwg-displays などでモニターを配置してから
+./sync.sh                    # machines/<ホスト名>/ に保存される → コミット
+```
+
+リポジトリに含めていないもの (必要なら手で移す): API キーなどの `.env`、
+壁紙 (`~/Pictures/Wallpapers`)、ロック画面 qylock (`~/.local/share/qylock-trial`)、
+wayvnc / Sunshine の認証情報、SSH 鍵、各種ログイン状態。
 
 ## セッション構成
 
@@ -82,9 +89,14 @@ git switch -c rice/hypr-next       # 実験開始
 git switch main && ./deploy.sh     # 気に入らなければ丸ごと戻す
 ```
 
-対象の絞り込み: `./deploy.sh hypr kitty`、`./deploy.sh nixos` (sudo)。
-nwg-displays / Noctalia 所有の生成ファイル (monitors.lua, monitor.kdl,
-noctalia.kdl) はデフォルトでライブ側を保持。`--force` で上書き可能。
+対象の絞り込み: `./deploy.sh hypr kitty`、`./deploy.sh nixos` (sudo。引数なしの
+deploy には含まれない)。
+
+モニター配置など機体ごとのファイル (monitors.lua, monitor.kdl, noctalia.kdl,
+kanshi/config など) は `machines/<ホスト名>/` に分けてあり、ディレクトリ単位の
+deploy では触らない。`./deploy.sh host` はライブ側にファイルが無いときだけ
+配置し、`--force host` で上書きする。保存済みのファイルが無い新しい機体では、
+セッションが起動できるよう空のファイルを作る。
 
 ロールバック:
 
@@ -111,6 +123,9 @@ sudo nixos-rebuild switch --flake /etc/nixos   # ホスト名で構成が選ば�
 
 ## 方針
 
-- ライブ側 (`/etc/nixos`, `~/.config`) が一次。`sync.sh` で repo へ取り込んでからコミットする
+- ライブ側 (`/etc/nixos`, `~/.config`) が一次。`sync.sh` で repo へ取り込んでからコミットする。
+  `sync.sh` はライブ側の鏡像を作る (ライブで消したファイルは repo からも消える)
+- `main` はこの PC で動いている構成。試作中の rice はブランチに置く (例: `rice/horizon`)
 - `*backup*` / `*.bak` は git の履歴で代替するため追跡しない
-- 生成物 (monitors.lua, monitor.kdl, noctalia.kdl など) は nwg-displays / Noctalia が書き換えるため、コミット前に diff を確認する
+- 生成物 (monitors.lua, monitor.kdl, noctalia.kdl など) は nwg-displays / Noctalia が書き換えるため、`machines/<ホスト名>/` に置く。コミット前に diff を確認する
+- `.env` などの秘密情報は追跡しない (`sync.sh` / `deploy.sh` も触らない)

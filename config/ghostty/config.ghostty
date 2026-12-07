@@ -1,0 +1,46 @@
+# Ghostty companion to the active Hyprland Capsule Kitty profile.
+# Keep Kitty as the default shortcut terminal; this is an independently
+# selectable terminal with the same visual language and useful behaviors.
+
+# Capsule Kitty: JetBrains Mono Nerd Font, 12.5pt.
+font-family = "JetBrainsMono Nerd Font"
+font-size = 12.5
+
+# Capsule Kitty: 18pt inner padding and a clean compositor-drawn window.
+window-padding-x = 18
+window-padding-y = 18
+window-padding-balance = true
+window-padding-color = background
+window-decoration = none
+
+# Capsule Kitty: dark slate surface with a translucent glass-like background.
+background = #151922
+foreground = #cdd6f4
+cursor-color = #89dceb
+cursor-text = #151922
+selection-background = #89dceb
+selection-foreground = #151922
+background-opacity = 0.88
+background-blur = 32
+
+# Keep the existing Capsule theme switcher authoritative for terminal colors.
+# This optional file is regenerated beside Kitty's generated color file and is
+# loaded after this file, so future Capsule theme changes reach Ghostty too.
+config-file = ?/home/munaoka/.config/hypr/capsule/generated/ghostty-colors.conf
+
+cursor-style = bar
+cursor-style-blink = true
+copy-on-select = clipboard
+mouse-scroll-multiplier = 4
+scrollback-limit = 10000000
+shell-integration = detect
+
+# Match Kitty's quiet, non-blocking close and bell behavior.
+confirm-close-surface = false
+bell-features = no-audio,no-system,no-attention,no-title,no-border
+
+# Capsule Kitty does not persist window geometry/state.
+window-save-state = never
+window-show-tab-bar = auto
+gtk-tabs-location = top
+gtk-toolbar-style = flat

@@ -1,0 +1,95 @@
+#!/run/current-system/sw/bin/python3
+"""Coalesce Dell S2725QC brightness input into serialized absolute DDC writes."""
+import fcntl
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+ROOT = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}'))
+SOCKET = str(ROOT / 'dell-brightness.sock')
+DDC = ['/run/current-system/sw/bin/ddcutil', '--bus', '4']
+FAST = DDC + ['--skip-ddc-checks', '--noverify', '--disable-dynamic-sleep', '--sleep-multiplier', '.2']
+
+def read_value():
+    result = subprocess.run(DDC + ['getvcp', '10'], capture_output=True, text=True, timeout=5)
+    match = re.search(r'current value\s*=\s*(\d+)', result.stdout)
+    if not match:
+        raise RuntimeError(result.stderr or result.stdout or 'Cannot read brightness')
+    return int(match[1])
+
+def serve():
+    lock = open(ROOT / 'dell-brightness.lock', 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
+    pending = []
+    condition = threading.Condition()
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    Path(SOCKET).unlink(missing_ok=True)
+    server.bind(SOCKET)
+    os.chmod(SOCKET, 0o600)
+
+    def writer():
+        target = None
+        last_write = 0
+        while True:
+            with condition:
+                # No polling or DDC traffic while no keys are being pressed.
+                condition.wait_for(lambda: bool(pending))
+            try:
+                # Re-read on the first key of a new burst, including changes
+                # made using the monitor's own buttons. Held keys share the
+                # last successful target to avoid a read for every repeat.
+                if target is None or time.monotonic() - last_write > 1:
+                    target = read_value()
+                with condition:
+                    deltas = pending[:]
+                    pending.clear()
+                for delta in deltas:
+                    target = max(0, min(100, target + delta))
+                result = subprocess.run(FAST + ['setvcp', '10', str(target)], capture_output=True, text=True, timeout=5)
+                if result.returncode:
+                    raise RuntimeError(result.stderr or result.stdout)
+                last_write = time.monotonic()
+            except Exception as error:
+                print(error, file=sys.stderr, flush=True)
+                target = None
+                # An unavailable monitor must not cause an idle retry loop.
+                with condition:
+                    pending.clear()
+
+    threading.Thread(target=writer, daemon=True).start()
+    while True:
+        data = server.recv(64)
+        try:
+            delta = int(data)
+            if abs(delta) > 100:
+                continue
+        except ValueError:
+            continue
+        with condition:
+            pending.append(delta)
+            condition.notify()
+
+if len(sys.argv) == 2 and sys.argv[1] == '--worker':
+    serve()
+else:
+    delta = int(sys.argv[1])
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    for attempt in range(100):
+        try:
+            client.sendto(str(delta).encode(), SOCKET)
+            break
+        except (FileNotFoundError, ConnectionRefusedError):
+            if attempt == 0:
+                with open(ROOT / 'dell-brightness.log', 'a') as log:
+                    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), '--worker'], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+            time.sleep(.02)
+    else:
+        sys.exit('Brightness worker did not start; see dell-brightness.log in XDG_RUNTIME_DIR')

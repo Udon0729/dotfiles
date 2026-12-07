@@ -14,7 +14,18 @@ hl.config({
         gaps_in = 4,
         gaps_out = 8,
         border_size = 2,
-        layout = "dwindle",
+        layout = "scrolling",
+    },
+
+    -- Native Niri/PaperWM-style scrolling layout. Keep the defaults explicit
+    -- so the behavior remains stable across Hyprland updates.
+    scrolling = {
+        direction = "right",
+        column_width = 0.5,
+        explicit_column_widths = "0.333, 0.5, 0.667, 1.0",
+        focus_fit_method = 1,
+        follow_focus = true,
+        fullscreen_on_one_column = true,
     },
 
     decoration = {
@@ -29,6 +40,17 @@ hl.config({
 
     animations = {
         enabled = false,
+    },
+
+    render = {
+        -- Allow fullscreen video to use direct scanout when eligible.
+        direct_scanout = true,
+    },
+
+    -- Steam currently runs through XWayland. Avoid the low-resolution
+    -- intermediate surface on the 1.5x-scaled primary display.
+    xwayland = {
+        force_zero_scaling = true,
     },
 
     input = {
@@ -50,12 +72,24 @@ hl.config({
 local mainMod = "SUPER"
 
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
-hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exit())
+-- Super+Shift+E (即終了) は削除: 確認なしでセッションが落ち、Moonlight越しに
+-- Cmd+Shift+Eで誤爆すると外から復帰できない。ログアウトは Super+Esc の電源メニュー(確認あり)で行う。
 
-hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "left" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
+-- Scrolling's native focus dispatcher keeps the active column in view.
+hl.bind(mainMod .. " + left", hl.dsp.layout("focus l"))
+hl.bind(mainMod .. " + right", hl.dsp.layout("focus r"))
 hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "down" }))
+
+-- Column navigation and reordering, matching the official scrolling examples.
+hl.bind(mainMod .. " + comma", hl.dsp.layout("move -col"))
+hl.bind(mainMod .. " + period", hl.dsp.layout("move +col"))
+hl.bind(mainMod .. " + SHIFT + comma", hl.dsp.layout("swapcol l"))
+hl.bind(mainMod .. " + SHIFT + period", hl.dsp.layout("swapcol r"))
+
+-- Match Niri's switch-preset-column-width bindings.
+hl.bind(mainMod .. " + R", hl.dsp.layout("colresize +conf"))
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.layout("colresize -conf"))
 
 for i = 1, 10 do
     local key = i % 10
@@ -67,7 +101,7 @@ for i = 1, 10 do
 end
 
 -- Keep session and shell integration separate. If either module needs to be
--- disabled, the terminal, launcher, workspace, close, and exit bindings remain.
+-- disabled, the terminal, launcher, workspace, and close bindings remain.
 -- Desktop enhancements and the optional overview are Hyprland-only modules;
 -- neither one reads or writes Plasma's KScreen/KWin state.
 require("desktop")
