@@ -77,6 +77,8 @@ in
     in
     {
       home.stateVersion = osStateVersion;
+      # Home Manager の説明書は入れない (設定はすべてこのファイルにある)。
+      manual.manpages.enable = false;
 
       xdg.configFile =
         lib.genAttrs (configDirs ++ configFiles) (p: { source = link "config/${p}"; })
