@@ -47,6 +47,8 @@ MEM="${E2E_MEM:-6144}"
 CPUS="${E2E_CPUS:-4}"
 DISK_SIZE="${E2E_DISK_SIZE:-80G}"
 COMMAND_TIMEOUT=$((3 * 3600))
+# A socket path must be short; the work directory may not be.
+QMP="${XDG_RUNTIME_DIR:-/tmp}/e2e-qmp-$(printf %s "$WORK" | cksum | cut -d' ' -f1).sock"
 
 mkdir -p "$WORK"
 [ ! -e "$WORK/qemu.pid" ] || ! kill -0 "$(cat "$WORK/qemu.pid")" 2>/dev/null ||
@@ -68,11 +70,14 @@ fi
 # --- tools and the empty machine --------------------------------------------
 say "building the harness tools and the empty NixOS image"
 [ -f "$WORK/id" ] || ssh-keygen -q -t ed25519 -N '' -C e2e-harness -f "$WORK/id"
-nix-build "$HERE/base-image.nix" -A tools -A ovmf -A image \
-  --argstr authorizedKey "$(cat "$WORK/id.pub")" --argstr user "$E2E_USER" -o "$WORK/nix" > /dev/null
-export PATH="$WORK/nix/bin:$PATH"
-OVMF="$WORK/nix-2/FV"
-IMAGE="$WORK/nix-3/nixos.qcow2"
+for attr in tools ovmf image; do
+  nix-build "$HERE/base-image.nix" -A "$attr" -o "$WORK/nix-$attr" \
+    --argstr authorizedKey "$(cat "$WORK/id.pub")" --argstr user "$E2E_USER" \
+    > "$WORK/build-$attr.log" 2>&1 || { tail -20 "$WORK/build-$attr.log" >&2; die "could not build $attr"; }
+done
+export PATH="$WORK/nix-tools/bin:$PATH"
+OVMF="$(echo "$WORK"/nix-ovmf*/FV)"
+IMAGE="$WORK/nix-image/nixos.qcow2"
 [ -f "$IMAGE" ] || die "image not built"
 
 # --- the commit under test and the dummy secrets -----------------------------
@@ -110,7 +115,7 @@ vssh() {
 }
 qmp() {
   printf '{"execute":"qmp_capabilities"}\n{"execute":"%s"}\n' "$1" |
-    socat -t 2 - "UNIX-CONNECT:$WORK/qmp.sock" > /dev/null 2>&1 || true
+    socat -t 2 - "UNIX-CONNECT:$QMP" > /dev/null 2>&1 || true
 }
 vm_running() { [ -e "$WORK/qemu.pid" ] && kill -0 "$(cat "$WORK/qemu.pid")" 2>/dev/null; }
 vm_start() { # extra qemu arguments
@@ -121,7 +126,7 @@ vm_start() { # extra qemu arguments
     -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22" -device virtio-net-pci,netdev=n0 \
     -virtfs "local,path=$SHARE,mount_tag=e2e,security_model=none" \
     -device virtio-rng-pci -vga virtio -display none \
-    -serial "file:$WORK/serial.log" -qmp "unix:$WORK/qmp.sock,server,nowait" \
+    -serial "file:$WORK/serial.log" -qmp "unix:$QMP,server,nowait" \
     -pidfile "$WORK/qemu.pid" -daemonize "$@"
 }
 vm_stop() { # ask politely, then insist
@@ -204,7 +209,7 @@ deadline=$(($(date +%s) + ${E2E_CHECK_TIMEOUT:-7200}))
 while [ ! -e "$RESULTS/done" ] && vm_running && [ "$(date +%s)" -lt "$deadline" ]; do sleep 10; done
 if [ ! -e "$RESULTS/done" ]; then
   printf '{"execute":"qmp_capabilities"}\n{"execute":"screendump","arguments":{"filename":"%s"}}\n' \
-    "$RESULTS/screen.ppm" | socat -t 3 - "UNIX-CONNECT:$WORK/qmp.sock" > /dev/null 2>&1 || true
+    "$RESULTS/screen.ppm" | socat -t 3 - "UNIX-CONNECT:$QMP" > /dev/null 2>&1 || true
 fi
 vm_stop
 
