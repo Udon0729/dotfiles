@@ -8,6 +8,7 @@
 let
   cfg = config.my.secrets;
   user = config.users.users.${cfg.user};
+  normalUsers = lib.attrNames (lib.filterAttrs (_: u: u.isNormalUser) config.users.users);
 
   manifest = import ../secrets/manifest.nix;
   placed = lib.filterAttrs (_: s: s ? home) manifest;
@@ -37,12 +38,21 @@ in
     };
     user = lib.mkOption {
       type = lib.types.str;
-      default = "munaoka";
-      description = "秘密を受け取るユーザー。";
+      default = if lib.length normalUsers == 1 then lib.head normalUsers else "";
+      defaultText = lib.literalMD "この構成でただ一人の通常ユーザー";
+      description = ''
+        秘密を受け取るユーザー。名前はここには書かず、既定では構成が
+        定義している通常ユーザー (users.users の isNormalUser) を使う。
+      '';
     };
   };
 
   config = {
+    assertions = [{
+      assertion = cfg.user != "";
+      message = "my.secrets.user: 通常ユーザーが ${toString (lib.length normalUsers)} 人いるので、秘密を受け取るユーザーを指定してください。";
+    }];
+
     sops.defaultSopsFile = cfg.sopsFile;
     sops.age.keyFile = cfg.keyFile;
     # 鍵は keyFile だけ。ホストの SSH 鍵からは導出しない。

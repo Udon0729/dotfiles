@@ -54,7 +54,8 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
 4. Tailscale に参加する (初回はブラウザでログイン)
 5. ユーザーセッションを反映する: `~/.config`、ホームのファイル、Ukishima シェル、
    qylock、アイコン、セッションの初期状態 (壁紙やテーマの選択)
-6. 壁紙と qylock のテーマを `nixos` から Tailscale SSH 経由で取得する
+6. 壁紙と qylock のテーマを、それを持っている PC (`ASSET_HOST`) から Tailscale SSH
+   経由で取得する
 
 終わったら再起動し、ログイン画面のセッション選択で Hyprland を選ぶ。
 
@@ -83,7 +84,7 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
 | `github_token` | `/run/secrets/github_token` | `setup.sh` が `gh auth login --with-token` で登録 |
 
 一覧と配置先の定義は `nixos/secrets/manifest.nix` だけにある。配置先は
-`/run/secrets/<名前>` へのリンクで、所有者は `munaoka`、モードは 0600。同じ場所に
+`/run/secrets/<名前>` へのリンクで、所有者はログインユーザー、モードは 0600。同じ場所に
 別の中身のファイルが既にあった場合は `<名前>.pre-sops` として残る。
 
 復号に使う age の秘密鍵はリポジトリには無く、1Password にある
