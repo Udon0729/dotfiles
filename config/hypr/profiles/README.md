@@ -25,6 +25,3 @@ Available profiles:
 
 - `ilyamiro`: the current Quickshell-based desktop, preserved as the default.
 - `meridian`: the existing independent Waybar/Rofi/SwayNC-based alternative.
-
-The old top-level `noctalia.lua` is retained as an unselected legacy file; it
-is not advertised as a tested profile.

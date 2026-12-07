@@ -8,7 +8,7 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 | パス | 実体 | 管理対象 |
 |---|---|---|
 | `nixos/` | `/etc/nixos` のコピー | flake (下の「NixOS 構成」を参照) |
-| `config/<名前>/` | `~/.config/<名前>` | Hyprland (Lua + Quickshell)、Niri + Noctalia、kitty、ghostty、fcitx5、GTK/Qt テーマ、EasyEffects、touhou-theme、tmux、zed など。一覧は `targets.sh` の `CONFIG_DIRS` |
+| `config/<名前>/` | `~/.config/<名前>` | Hyprland (Lua + Quickshell)、kitty、ghostty、fcitx5、GTK/Qt テーマ、EasyEffects、touhou-theme、tmux、zed など。一覧は `targets.sh` の `CONFIG_DIRS` |
 | `home/` | `~/` | `.bashrc`、`.profile`、`.gtkrc-2.0`、`.config/starship.toml`、`.local/bin` のスクリプト (`HOME_FILES`) |
 | `machines/<ホスト名>/config/` | `~/.config` の一部 | 機体ごとのモニター配置など (`HOST_FILES`)。ホスト間で共有しない |
 | `share/` | `~/.local/share` の一部 | Ukishima シェル (固定した上流 + ローカル変更)、qylock のラッパーとテーマ一覧、アイコン、GTK テーマ (`SHARE_DIRS`) |
@@ -23,11 +23,10 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 |---|---|
 | `nixos/flake.nix` | 入力のピン留めとホスト一覧 (`hosts = [ ... ]`) |
 | `nixos/modules/` | 全ホスト共通のデスクトップ構成。`default.nix` が共通セットを import する |
-| `nixos/modules/sessions.nix` | セッション (Plasma / Hyprland / Niri) と Hyprland のシェルの選択肢 (`my.sessions.*`) |
+| `nixos/modules/sessions.nix` | セッション (Plasma / Hyprland) と Hyprland のシェルの選択肢 (`my.sessions.*`) |
 | `nixos/modules/remote-desktop.nix` | オプトイン: Tailscale SSH、wayvnc、Sunshine、Hyprland 自動ログイン |
 | `nixos/hosts/nixos/` | この PC 固有: ハードウェア、性能調整、ホームサーバー、JIS キーボード ID、Steam 倍率 |
 | `nixos/hosts/_template/` | 新しいホストのひな形 (デスクトップのみ) |
-| `nixos/patches/` | パッケージへ当てるパッチ |
 
 機体ごとに変わる値はホスト側で指定する:
 
@@ -35,22 +34,20 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 - `my.steamDesktopScaling` — Steam の UI 倍率。未指定なら素の Steam
 
 セッションと Hyprland のシェルもホストごとに選ぶ (`nixos/modules/sessions.nix`)。
-既定はすべて無効で、有効にしたものの専用パッケージとサービスだけが入る
-(Niri を選ばなければ Niri と Noctalia は取得もされない):
+既定はすべて無効で、有効にしたものの専用パッケージとサービスだけが入る:
 
 ```nix
 my.sessions = {
   plasma.enable = true;              # Plasma 6
-  niri.enable = true;                # Niri + Noctalia
   hyprland = {
     enable = true;
     shells.capsule.enable = true;    # Ukishima。ほかに ilyamiro / meridian / horizon
   };
-  # default = "hyprland";            # SDDM の既定。未指定なら plasma、hyprland、niri の順
+  # default = "hyprland";            # SDDM の既定。未指定なら Plasma があれば plasma
 };
 ```
 
-ひな形は Hyprland + capsule だけ、`nixos` は Plasma / Niri / Hyprland
+ひな形は Hyprland + capsule だけ、`nixos` は Plasma と Hyprland
 (capsule、ilyamiro、meridian) を有効にしている。`remote-desktop.nix` は Hyprland が前提。
 
 ### 新しいPCを追加する (1コマンド)
@@ -102,7 +99,6 @@ PC から rsync で直接運ぶ (取得元は `ASSET_HOST`)。秘密のファイ
 ## セッション構成
 
 - **Plasma 6**: 常設の退避先。SDDM(X11) の既定セッション
-- **Niri 26.04**: max-bpc バックポート込み、Noctalia v5 シェル
 - **Hyprland 0.55.4**: Lua 設定、hyprspace パッチ済み。`shell_profile.lua` がプロファイルを選択 (現在 `ilyamiro`)
 
 ## 使い方
@@ -131,8 +127,7 @@ git switch main && ./deploy.sh     # 気に入らなければ丸ごと戻す
 対象の絞り込み: `./deploy.sh hypr kitty`、`./deploy.sh nixos` (sudo。引数なしの
 deploy には含まれない)。
 
-モニター配置など機体ごとのファイル (monitors.lua, monitor.kdl, noctalia.kdl,
-kanshi/config など) は `machines/<ホスト名>/` に分けてあり、ディレクトリ単位の
+モニター配置など機体ごとのファイル (monitors.lua など) は `machines/<ホスト名>/` に分けてあり、ディレクトリ単位の
 deploy では触らない。`./deploy.sh host` はライブ側にファイルが無いときだけ
 配置し、`--force host` で上書きする。保存済みのファイルが無い新しい機体では、
 セッションが起動できるよう空のファイルを作る。
@@ -145,7 +140,7 @@ deploy では触らない。`./deploy.sh host` はライブ側にファイルが
 
 ### Hyprland プロファイル切替 (ブランチ不要、ツリー内)
 
-ilyamiro / meridian / noctalia は同じツリー内のプロファイルで、
+ilyamiro / meridian は同じツリー内のプロファイルで、
 `shell_profile.lua` の 1 行で選択される:
 
 ```sh
@@ -166,5 +161,5 @@ sudo nixos-rebuild switch --flake /etc/nixos   # ホスト名で構成が選ば�
   `sync.sh` はライブ側の鏡像を作る (ライブで消したファイルは repo からも消える)
 - `main` はこの PC で動いている構成。試作中の rice はブランチに置く (例: `rice/horizon`)
 - `*backup*` / `*.bak` は git の履歴で代替するため追跡しない
-- 生成物 (monitors.lua, monitor.kdl, noctalia.kdl など) は nwg-displays / Noctalia が書き換えるため、`machines/<ホスト名>/` に置く。コミット前に diff を確認する
+- 生成物 (monitors.lua など) は nwg-displays が書き換えるため、`machines/<ホスト名>/` に置く。コミット前に diff を確認する
 - `.env` などの秘密情報は追跡しない (`sync.sh` / `deploy.sh` も触らない)

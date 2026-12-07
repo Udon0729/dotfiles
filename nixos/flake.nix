@@ -16,12 +16,6 @@
       url = "github:Udon0729/nixos-orca";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # Noctalia v5.0.0: reviewed upstream commit, pinned for reproducibility.
-    noctalia = {
-      url =
-        "github:noctalia-dev/noctalia/7ddcd1dfdd4455192d597e77683ad0c69ac6fd98";
-    };
   };
 
   outputs = inputs@{ nixpkgs, ... }:
@@ -33,7 +27,7 @@
         system = "x86_64-linux";
         specialArgs = {
           inherit inputs;
-          inherit (inputs) codexPkgs noctalia;
+          inherit (inputs) codexPkgs;
         };
         modules = [ ./hosts/${name} ];
       };

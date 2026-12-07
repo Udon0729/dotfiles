@@ -1,7 +1,0 @@
-// A restrained profile for the integrated Renoir GPU.
-blur {
-    passes 2
-    offset 3.0
-    noise 0.02
-    saturation 1.1
-}

@@ -1,16 +1,8 @@
-{ config, lib, pkgs, noctalia, codexPkgs, ... }:
+{ config, lib, pkgs, codexPkgs, ... }:
 
 let
   sessions = config.my.sessions;
   shells = sessions.hyprland.shells;
-
-  # nwg-displaysのNiri出力では10-bitチェック状態が保存されないため、
-  # OFFならmax-bpc 8、ONならmax-bpc 10としてmonitor.kdlへ書き出す。
-  nwgDisplaysNiriBpc = pkgs.nwg-displays.overrideAttrs (oldAttrs: {
-    patches = (oldAttrs.patches or [ ]) ++ [
-      ../patches/nwg-displays-niri-max-bpc.patch
-    ];
-  });
 in
 {
   # ---------------------------------------------------------------------------
@@ -107,7 +99,7 @@ in
   security.sudo.wheelNeedsPassword = false;
 
   # ---------------------------------------------------------------------------
-  # Desktop: ログイン画面は共通。セッション (Plasma / Hyprland / Niri) は
+  # Desktop: ログイン画面は共通。セッション (Plasma / Hyprland) は
   # sessions.nix の my.sessions.* でホストごとに選ぶ。
   # ---------------------------------------------------------------------------
 
@@ -123,6 +115,11 @@ in
 
   services.libinput.enable = true;
   programs.dconf.enable = true;
+
+  # GNOME Keyring (Secret Service) と gcr の SSH エージェント。Orca の
+  # --password-store=gnome-libsecret (orca.nix) と SSH_AUTH_SOCK が使う。
+  # 以前は programs.niri が暗黙に有効にしていたので、ここで明示する。
+  services.gnome.gnome-keyring.enable = true;
 
   # ---------------------------------------------------------------------------
   # Graphics
@@ -210,28 +207,16 @@ in
 
     nodejs
     crush
-  ]
-  ++ lib.optionals sessions.niri.enable [
-    # Niri限定の壁紙連動アプリテーマ。Plasmaは従来のBreeze設定を使う。
-    adw-gtk3
-    qt6Packages.qt6ct
-
-    # Niri上でX11アプリを動かす互換レイヤーと、最小ランチャー。
-    xwayland-satellite
-    fuzzel
-  ]
-  ++ [
     wl-clipboard
   ]
-  ++ lib.optionals (sessions.niri.enable || sessions.hyprland.enable) [
-    # NiriとHyprlandで、ドラッグ配置した出力設定を各コンポジター専用
-    # ファイルへ保存するGUI。Plasma/KScreenの設定には干渉しない。
-    # Niri用のパッチはNiriを有効にしたホストでだけ当てる。
-    (if sessions.niri.enable then nwgDisplaysNiriBpc else nwg-displays)
+  ++ lib.optionals sessions.hyprland.enable [
+    # Hyprlandで、ドラッグ配置した出力設定を monitors.lua へ保存するGUI。
+    # Plasma/KScreenの設定には干渉しない。
+    nwg-displays
   ]
   ++ lib.optionals shells.meridian.enable [
     # Hyprland専用のMeridianシェル。起動はHyprlandセッションに限定し、
-    # PlasmaとNiriのシェル・壁紙・入力メソッド設定は変更しない。
+    # Plasmaのシェル・壁紙・入力メソッド設定は変更しない。
     waybar
     rofi
     swaynotificationcenter
@@ -263,17 +248,7 @@ in
     # ローカルのexeインストーラーやSteamライブラリをまとめて管理するランチャー。
     # Wineランナーはlutris自身が管理する。
     lutris
-  ]
-  ++ lib.optionals sessions.niri.enable [
-    # 第11段階: Niriの標準ポータル経由で使う画面録画バックエンド。
-    # KMS用の特権ラッパーは有効化せず、通常パッケージだけを導入する。
-    gpu-screen-recorder
 
-    # 第2段階: Niriセッションからのみ起動するNoctalia v5シェル。
-    # Niriを選ばないホストでは noctalia 入力は評価も取得もされない。
-    noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default
-  ]
-  ++ [
     pciutils
     usbutils
     keyd

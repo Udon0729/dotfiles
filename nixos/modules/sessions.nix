@@ -13,12 +13,11 @@ let
   cfg = config.my.sessions;
   shells = cfg.hyprland.shells;
 
-  # SDDM のセッション名 (plasma.desktop / hyprland.desktop / niri.desktop)。
+  # SDDM のセッション名 (plasma.desktop / hyprland.desktop)。
   # 並び順は my.sessions.default を指定しないときの優先順。
   enabledSessions =
     lib.optional cfg.plasma.enable "plasma"
-    ++ lib.optional cfg.hyprland.enable "hyprland"
-    ++ lib.optional cfg.niri.enable "niri";
+    ++ lib.optional cfg.hyprland.enable "hyprland";
 
   enabledShells = lib.attrNames (lib.filterAttrs (_: shell: shell.enable) shells);
 
@@ -35,28 +34,10 @@ let
           "bool Config::disableGestures = true;"
     '';
   });
-
-  # Niri 26.04の直後に上流へ入った出力別max-bpc機能だけを
-  # 公式コミットからバックポートする。開発版全体への更新は行わない。
-  niriMaxBpc = pkgs.niri.overrideAttrs (oldAttrs: {
-    # 上流コミット適用後のリリースビルド完了までは確認済み。
-    # Nixの全テスト再コンパイルは実機設定と無関係なため省略する。
-    doCheck = false;
-    patches = (oldAttrs.patches or [ ]) ++ [
-      (pkgs.fetchpatch {
-        url = "https://github.com/niri-wm/niri/commit/c5253968b4b2d9fc599c1636b0e295ff32aab52b.patch";
-        hash = "sha256-MqKHH/n45kJpiCQBwo2Sb3J9joSP9L4GO6XEvM/OPYA=";
-      })
-    ];
-  });
 in
 {
   options.my.sessions = {
     plasma.enable = lib.mkEnableOption "Plasma 6 セッション";
-
-    niri.enable = lib.mkEnableOption ''
-      Niri セッション (max-bpc バックポート込み) と、その上で動かす Noctalia シェル
-    '';
 
     hyprland = {
       enable = lib.mkEnableOption "Hyprland セッション (hyprspace プラグイン込み)";
@@ -74,12 +55,12 @@ in
     };
 
     default = lib.mkOption {
-      type = lib.types.nullOr (lib.types.enum [ "plasma" "hyprland" "niri" ]);
+      type = lib.types.nullOr (lib.types.enum [ "plasma" "hyprland" ]);
       default = null;
       example = "hyprland";
       description = ''
-        SDDM が既定で選ぶセッション。null なら有効なセッションのうち
-        plasma、hyprland、niri の順で最初のものになる。
+        SDDM が既定で選ぶセッション。null なら Plasma を有効にしていれば
+        plasma、そうでなければ hyprland になる。
       '';
     };
   };
@@ -89,7 +70,7 @@ in
       assertions = [
         {
           assertion = enabledSessions != [ ];
-          message = "my.sessions: plasma / hyprland / niri のうち少なくとも1つを有効にしてください。";
+          message = "my.sessions: plasma か hyprland の少なくとも一方を有効にしてください。";
         }
         {
           assertion = cfg.default == null || lib.elem cfg.default enabledSessions;
@@ -113,16 +94,6 @@ in
       services.desktopManager.plasma6.enable = true;
     })
 
-    # 第1段階: Niriを独立したWaylandセッションとして追加する。
-    # PlasmaやSDDMを置き換えず、Nautilusも自動導入しない。
-    (lib.mkIf cfg.niri.enable {
-      programs.niri = {
-        enable = true;
-        useNautilus = false;
-        package = niriMaxBpc;
-      };
-    })
-
     (lib.mkIf cfg.hyprland.enable {
       # 第12段階: HyprlandをSDDMの独立セッションとして追加する。
       # 初回切り分けではUWSMを挟まず、SDDMやPlasmaの起動経路を変更しない。
@@ -133,7 +104,7 @@ in
       };
 
       # 第23段階: Hyprland専用のOverviewプラグイン。固定パスだけを公開し、
-      # Plasma、Niri、SDDMやユーザーのHyprpm状態には干渉させない。
+      # Plasma、SDDMやユーザーのHyprpm状態には干渉させない。
       environment.etc."hyprland/plugins/libhyprspace.so".source =
         "${hyprspaceLuaSafe}/lib/libhyprspace.so";
     })

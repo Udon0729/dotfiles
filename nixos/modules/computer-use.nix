@@ -33,6 +33,6 @@ in
   # ilyamiro-shell.nix の素の python3 と bin/python3 が重なるので、こちらを優先させる。
   environment.systemPackages = [ (lib.hiPrio python3ComputerUse) ];
 
-  # AT-SPI のバスとレジストリ。Plasma でも有効だが、Niri/Hyprland 単体でも動くよう明示する。
+  # AT-SPI のバスとレジストリ。Plasma でも有効だが、Hyprland 単体でも動くよう明示する。
   services.gnome.at-spi2-core.enable = true;
 }

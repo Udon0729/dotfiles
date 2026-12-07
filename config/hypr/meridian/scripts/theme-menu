@@ -3,16 +3,8 @@ set -eu
 
 root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/meridian"
 wallpaper_root="$HOME/Pictures/Wallpapers"
-niri_wallpaper="$("$root/scripts/niri-wallpaper-path" 2>/dev/null || true)"
-
-if [ -n "$niri_wallpaper" ]; then
-  niri_label="Niri Current · ${niri_wallpaper#"$wallpaper_root"/}"
-else
-  niri_label="Niri Current（未検出）"
-fi
 
 choice="$(printf '%s\n' \
-  "$niri_label" \
   'Meridian Teal' \
   'Concrete Calm' \
   'Midnight Sea' \
@@ -22,10 +14,6 @@ choice="$(printf '%s\n' \
     -theme "$root/rofi/menu.rasi")" || exit 0
 
 case "$choice" in
-  "$niri_label")
-    [ -n "$niri_wallpaper" ] || exit 1
-    wallpaper="$niri_wallpaper"
-    ;;
   'Meridian Teal')
     wallpaper="$wallpaper_root/Meridian/meridian-teal.png"
     ;;

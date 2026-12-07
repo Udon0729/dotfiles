@@ -52,44 +52,11 @@
         "type": "github"
       }
     },
-    "nixpkgs_2": {
-      "locked": {
-        "lastModified": 1784356753,
-        "narHash": "sha256-zupdTm41be2fY8cexroEOGjopl3F2Gqs3gk7ieqaM3s=",
-        "rev": "61b7c44c4073f0b827768aff0049561b5110ea5a",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1036777.61b7c44c4073/nixexprs.tar.xz"
-      },
-      "original": {
-        "type": "tarball",
-        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
-      }
-    },
-    "noctalia": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_2"
-      },
-      "locked": {
-        "lastModified": 1784983977,
-        "narHash": "sha256-19gdHZyzBE+poRDFqxUQZyTt93/O6c6HBxhv7zgY2mQ=",
-        "owner": "noctalia-dev",
-        "repo": "noctalia",
-        "rev": "7ddcd1dfdd4455192d597e77683ad0c69ac6fd98",
-        "type": "github"
-      },
-      "original": {
-        "owner": "noctalia-dev",
-        "repo": "noctalia",
-        "rev": "7ddcd1dfdd4455192d597e77683ad0c69ac6fd98",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "codexPkgs": "codexPkgs",
         "nixos-orca": "nixos-orca",
         "nixpkgs": "nixpkgs",
-        "noctalia": "noctalia",
         "tailscalePkgs": "tailscalePkgs"
       }
     },

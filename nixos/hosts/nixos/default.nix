@@ -11,11 +11,10 @@
 
   networking.hostName = "nixos";
 
-  # セッション: Plasma(SDDMの既定・退避先)、Niri + Noctalia、Hyprland。
+  # セッション: Plasma(SDDMの既定・退避先)と Hyprland。
   # Hyprlandのシェルは capsule(Ukishima) を常用し、ilyamiro と Meridian も切り替えて使う。
   my.sessions = {
     plasma.enable = true;
-    niri.enable = true;
     hyprland = {
       enable = true;
       shells = {

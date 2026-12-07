@@ -4,7 +4,7 @@ This directory is isolated to the Hyprland session. It recreates the public
 visual language of SaneAspect's Meridian previews with an original wallpaper,
 Waybar, Rofi, SwayNC, Wlogout, Hyprlock, and Matugen-generated colors.
 
-It does not modify Plasma/KWin monitor profiles, Niri, Noctalia, the shared
+It does not modify Plasma/KWin monitor profiles, the shared
 Kitty config, fcitx5/Mozc profiles, keyd, browsers, portals, or audio settings.
 `monitors.lua` remains owned by nwg-displays.
 
@@ -24,10 +24,6 @@ Key controls:
 - `Super+Shift+P`: power menu
 - `Super+Print`: region screenshot
 - `Super+Shift+Print`: focused-output screenshot
-
-The theme picker includes `Niri Current`. It reads Noctalia's effective or
-last persisted wallpaper path and gives Hyprland the same image file directly;
-the Niri/Noctalia settings are never rewritten.
 
 Every wallpaper applied through the Meridian picker is passed through Matugen.
 In the wallpaper browser, `Alt+S` toggles the selected image as a favorite.

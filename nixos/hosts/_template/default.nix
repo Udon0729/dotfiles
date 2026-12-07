@@ -26,8 +26,7 @@
     # shells.horizon.enable = true;
   };
   # my.sessions.plasma.enable = true; # Plasma 6
-  # my.sessions.niri.enable = true;   # Niri + Noctalia
-  # my.sessions.default = "hyprland"; # SDDMの既定。未指定なら plasma、hyprland、niri の順
+  # my.sessions.default = "hyprland"; # SDDMの既定。未指定なら Plasma があれば plasma
 
   # Tailscale SSHは共通で有効。初回だけ `sudo tailscale up` でログインする。
 

@@ -4,8 +4,8 @@
 # ~/.config/<dir> directories mirrored to config/<dir>. A directory missing
 # on one side is skipped, so rice branches can carry extra ones (the last
 # line is the horizon rice's set).
-CONFIG_DIRS=(hypr niri kitty noctalia fcitx5 fontconfig gtk-3.0 gtk-4.0
-  qt6ct easyeffects environment.d ghostty fastfetch
+CONFIG_DIRS=(hypr kitty fcitx5 fontconfig gtk-3.0 gtk-4.0
+  easyeffects environment.d ghostty fastfetch
   touhou-theme tmux zed krabby cava
   ironbar walker mako wlogout copyq btop matugen yazi zathura horizon)
 
@@ -19,9 +19,9 @@ HOME_FILES=(.gtkrc-2.0 .bashrc .profile .config/starship.toml
 
 # ~/.local/share/<dir> directories mirrored to share/<dir>: the Ukishima
 # shell (pinned upstream checkout + local changes), the qylock lock screen
-# wrapper, and the icon/GTK themes the session uses.
+# wrapper, and the icon themes the session uses.
 SHARE_DIRS=(quickshell/ukishima qylock-trial icons/pixelitos-dark
-  icons/pixelitos-light icons/touhou themes/Noctalia-Niri)
+  icons/pixelitos-light icons/touhou)
 
 # Session state under ~/.local/state that makes a fresh machine start out
 # looking like this one (shell flags, chosen wallpaper and theme). Kept in
@@ -48,14 +48,13 @@ QYLOCK_URL=https://github.com/Darkkal44/qylock.git
 QYLOCK_REV=c2933f27b655a999911e6699e1b2c67e59cbd428
 
 # Per-machine files, relative to ~/.config: monitor layouts and state written
-# by display tools (nwg-displays, Noctalia, kanshi). They live under
+# by display tools (nwg-displays). They live under
 # machines/<hostname>/config/ and are never shared between hosts.
-HOST_FILES=(hypr/monitors.lua hypr/monitors.conf hypr/workspaces.conf
-  niri/monitor.kdl niri/noctalia.kdl kanshi/config)
+HOST_FILES=(hypr/monitors.lua hypr/monitors.conf hypr/workspaces.conf)
 
 # Host files the compositor configs include unconditionally. A machine with
 # no saved copy gets an empty one so the session still starts.
-HOST_PLACEHOLDERS=(hypr/monitors.lua niri/monitor.kdl niri/noctalia.kdl)
+HOST_PLACEHOLDERS=(hypr/monitors.lua)
 
 HOST_NAME="${DOTFILES_HOST:-$(hostname)}" # override to act for another machine
 HOST_DIR="machines/$HOST_NAME/config"
