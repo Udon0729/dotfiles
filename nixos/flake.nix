@@ -17,6 +17,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # 秘密(SSH鍵・APIキーなど)を age で暗号化して nixos/secrets/ に置き、
+    # 有効化のときに復号して配置する (modules/secrets.nix)。
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # ユーザー設定: ~/.config などをこのリポジトリへリンクする (modules/home.nix)。
     # nixpkgs の固定と同じ時期のコミット。
     home-manager = {
@@ -39,7 +46,7 @@
           inherit inputs;
           inherit (inputs) codexPkgs;
         };
-        modules = [ ./hosts/${name} ];
+        modules = [ ./modules/secrets.nix ./hosts/${name} ];
       };
     in
     {

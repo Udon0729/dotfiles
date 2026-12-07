@@ -9,12 +9,14 @@
 # Steps (each is skipped when already done, so re-running is safe):
 #   1. nixos/hosts/<hostname>/ — created from the template with this
 #      machine's hardware configuration if it does not exist yet
-#   2. build and switch to the NixOS configuration, mirror it to /etc/nixos
-#   3. join the tailnet (interactive login the first time)
-#   4. deploy the user session: ~/.config, home files, Ukishima, qylock,
+#   2. fetch the key that decrypts the secrets in nixos/secrets/ from
+#      1Password (one sign-in) and install it for root
+#   3. build and switch to the NixOS configuration, mirror it to /etc/nixos;
+#      this places the SSH key and config, the API key and the GitHub token
+#   4. join the tailnet (interactive login the first time)
+#   5. deploy the user session: ~/.config, home files, Ukishima, qylock,
 #      icons, session state, monitor placeholders
-#   5. fetch wallpapers, qylock themes, and the SSH key/config and API key
-#      from the asset host
+#   6. fetch wallpapers and qylock themes from the asset host
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO="$(pwd)"
@@ -76,7 +78,16 @@ else
 fi
 git add -A nixos # flakes only see files git knows about
 
-# --- 2. system ---------------------------------------------------------------
+# --- 2. secrets key ----------------------------------------------------------
+# The system decrypts nixos/secrets/ when it is activated, so the key has to
+# be in place before the switch. A build alone does not need it.
+if [ "$BUILD_ONLY" = 0 ]; then
+  say "key for the encrypted secrets (1Password)"
+  ./secrets.sh unlock || die "the secrets key is not installed.
+       Re-run $0 $NAME, or install the key by hand: ./secrets.sh unlock <key-file>"
+fi
+
+# --- 3. system ---------------------------------------------------------------
 say "building the system (this can take a while the first time)"
 system="$(nix build --no-link --print-out-paths \
   "$REPO/nixos#nixosConfigurations.$NAME.config.system.build.toplevel")"
@@ -103,7 +114,14 @@ export DOTFILES_HOST="$NAME"
 
 ./deploy.sh nixos | sed 's/^/  /'
 
-# --- 3. tailnet --------------------------------------------------------------
+# The GitHub token is decrypted to /run/secrets; gh keeps its own copy.
+if ! gh auth status >/dev/null 2>&1 && [ -r /run/secrets/github_token ]; then
+  gh auth login --hostname github.com --git-protocol https --with-token \
+      < /run/secrets/github_token && gh auth setup-git &&
+    echo "signed in to GitHub (gh)" || echo "gh sign-in failed; run 'gh auth login' later"
+fi
+
+# --- 4. tailnet --------------------------------------------------------------
 say "Tailscale"
 if tailscale status >/dev/null 2>&1; then
   echo "already connected"
@@ -111,13 +129,13 @@ else
   sudo tailscale up || echo "not connected; run 'sudo tailscale up' later"
 fi
 
-# --- 4. user session ---------------------------------------------------------
+# --- 5. user session ---------------------------------------------------------
 say "deploying the user session"
 ./deploy.sh | grep -v '^deployed ~/\.config/' | sed 's/^/  /'
 systemctl --user daemon-reload 2>/dev/null || true
 
-# --- 5. assets ---------------------------------------------------------------
-say "fetching wallpapers, lock screen themes and SSH key from $ASSET_HOST"
+# --- 6. assets ---------------------------------------------------------------
+say "fetching wallpapers and lock screen themes from $ASSET_HOST"
 ./fetch-assets.sh || assets_failed=1
 
 say "done"
@@ -129,6 +147,8 @@ Still by hand:
   - arrange displays with nwg-displays, then ./sync.sh and commit, so this
     machine's layout is saved under machines/$NAME/
   - commit and push the new host:  git add -A && git commit && git push
+  - sign in again where the login cannot be copied between machines:
+    claude, codex, wrangler, Antigravity, Zed, the browser
 MSG
 [ -z "${assets_failed:-}" ] ||
-  echo "  - assets and SSH key were not fetched: once Tailscale is up, run ./fetch-assets.sh"
+  echo "  - wallpapers and lock screen themes were not fetched: once Tailscale is up, run ./fetch-assets.sh"

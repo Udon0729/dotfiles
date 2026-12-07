@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# fetch-assets.sh — copy what is deliberately not in git from the machine
-# that has it: large assets (wallpapers, qylock themes) and private files
-# (SSH key and config, API keys).
+# fetch-assets.sh — copy the large assets that are deliberately not in git
+# (wallpapers, qylock themes) from the machine that has them. Secrets do
+# not travel this way: they are in git, encrypted (see secrets.sh).
 #
 # Usage:
 #   ./fetch-assets.sh              # from ASSET_HOST (targets.sh) over Tailscale SSH
@@ -10,8 +10,7 @@
 #   ./fetch-assets.sh -n ...       # show what would be copied
 #
 # Safe to re-run: only missing or changed files are transferred, and nothing
-# on this machine is deleted. Private files are only copied where missing,
-# so a key that already exists here is never replaced.
+# on this machine is deleted.
 set -uo pipefail
 cd "$(dirname "$0")"
 source ./targets.sh
@@ -45,28 +44,6 @@ for d in "${ASSET_DIRS[@]}"; do
     failed+=("$d")
   fi
 done
-
-echo "==> SSH key, SSH config and local secrets"
-umask 077
-mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
-for f in "${SECRET_FILES[@]}"; do
-  if [ -e "$HOME/$f" ]; then
-    echo "kept existing ~/$f"
-    continue
-  fi
-  mkdir -p "$HOME/$(dirname "$f")"
-  rc=0
-  rsync -a --ignore-missing-args --ignore-existing \
-    "${DRY[@]}" "${RSH[@]}" "$prefix$f" "$HOME/$f" 2>/dev/null || rc=$?
-  # 23/24: the file (or its directory) is not on the source — not an error.
-  case "$rc" in
-    0|23|24)
-      if [ -e "$HOME/$f" ]; then echo "copied ~/$f"
-      elif [ ${#DRY[@]} -eq 0 ]; then echo "not on source: $f"; fi ;;
-    *) failed+=("$f") ;;
-  esac
-done
-umask 022
 
 # qylock's themes can also come straight from upstream at the pinned commit.
 repo=".local/share/qylock-trial/repo"

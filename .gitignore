@@ -14,5 +14,10 @@ config/easyeffects/db/easyeffectsrc
 nixos/result
 result
 
-# Local secrets (API keys) — keep on each machine, never track
+# Local secrets (API keys) — never track in plain text. What travels
+# between machines is encrypted in nixos/secrets/ (see secrets.sh).
 .env
+# The age key that opens nixos/secrets/ lives in 1Password, never here.
+key.txt
+*age-key*
+*.pre-sops
