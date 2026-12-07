@@ -1,33 +1,8 @@
-{ config, pkgs, noctalia, codexPkgs, ...}:
+{ config, lib, pkgs, noctalia, codexPkgs, ... }:
 
 let
-  # Hyprspace still reads the removed Hyprlang gesture options when used with
-  # Hyprland's 0.55 Lua configuration. Keep keyboard and mouse overview use,
-  # but compile out that unsafe gesture path until upstream migrates to the
-  # v2 config API. The package otherwise comes from the pinned Nixpkgs and is
-  # built against this system's exact Hyprland 0.55.4 package.
-  hyprspaceLuaSafe = pkgs.hyprlandPlugins.hyprspace.overrideAttrs (oldAttrs: {
-    postPatch = (oldAttrs.postPatch or "") + ''
-      substituteInPlace src/main.cpp \
-        --replace-fail \
-          "bool Config::disableGestures = false;" \
-          "bool Config::disableGestures = true;"
-    '';
-  });
-
-  # Niri 26.04の直後に上流へ入った出力別max-bpc機能だけを
-  # 公式コミットからバックポートする。開発版全体への更新は行わない。
-  niriMaxBpc = pkgs.niri.overrideAttrs (oldAttrs: {
-    # 上流コミット適用後のリリースビルド完了までは確認済み。
-    # Nixの全テスト再コンパイルは実機設定と無関係なため省略する。
-    doCheck = false;
-    patches = (oldAttrs.patches or [ ]) ++ [
-      (pkgs.fetchpatch {
-        url = "https://github.com/niri-wm/niri/commit/c5253968b4b2d9fc599c1636b0e295ff32aab52b.patch";
-        hash = "sha256-MqKHH/n45kJpiCQBwo2Sb3J9joSP9L4GO6XEvM/OPYA=";
-      })
-    ];
-  });
+  sessions = config.my.sessions;
+  shells = sessions.hyprland.shells;
 
   # nwg-displaysのNiri出力では10-bitチェック状態が保存されないため、
   # OFFならmax-bpc 8、ONならmax-bpc 10としてmonitor.kdlへ書き出す。
@@ -132,10 +107,9 @@ in
   security.sudo.wheelNeedsPassword = false;
 
   # ---------------------------------------------------------------------------
-  # Desktop: Plasma 6を常設の退避先として維持し、追加セッションを段階導入する。
+  # Desktop: ログイン画面は共通。セッション (Plasma / Hyprland / Niri) は
+  # sessions.nix の my.sessions.* でホストごとに選ぶ。
   # ---------------------------------------------------------------------------
-
-  services.desktopManager.plasma6.enable = true;
 
   services.displayManager.sddm = {
     enable = true;
@@ -144,32 +118,8 @@ in
     wayland.enable = false;
   };
 
-  # 追加コンポジタの導入後も、SDDMの既定選択はPlasmaに固定する。
-  services.displayManager.defaultSession = "plasma";
-
   # ログインマネージャーはSDDMに統一し、greetdへは切り替えない。
   services.greetd.enable = false;
-
-  # 第1段階: Niriを独立したWaylandセッションとして追加する。
-  # PlasmaやSDDMを置き換えず、Nautilusも自動導入しない。
-  programs.niri = {
-    enable = true;
-    useNautilus = false;
-    package = niriMaxBpc;
-  };
-
-  # 第12段階: HyprlandをSDDMの独立セッションとして追加する。
-  # 初回切り分けではUWSMを挟まず、SDDMやPlasmaの起動経路を変更しない。
-  programs.hyprland = {
-    enable = true;
-    withUWSM = false;
-    xwayland.enable = true;
-  };
-
-  # 第23段階: Hyprland専用のOverviewプラグイン。固定パスだけを公開し、
-  # Plasma、Niri、SDDMやユーザーのHyprpm状態には干渉させない。
-  environment.etc."hyprland/plugins/libhyprspace.so".source =
-    "${hyprspaceLuaSafe}/lib/libhyprspace.so";
 
   services.libinput.enable = true;
   programs.dconf.enable = true;
@@ -220,6 +170,8 @@ in
   # ---------------------------------------------------------------------------
   # Applications
   # 必要最低限に留め、Caelestia関連は入れない。
+  # セッション専用のものは lib.optionals で、そのセッション (my.sessions.*) を
+  # 有効にしたときだけ入れる。
   # ---------------------------------------------------------------------------
 
   programs.firefox.enable = true;
@@ -258,6 +210,8 @@ in
 
     nodejs
     crush
+  ]
+  ++ lib.optionals sessions.niri.enable [
     # Niri限定の壁紙連動アプリテーマ。Plasmaは従来のBreeze設定を使う。
     adw-gtk3
     qt6Packages.qt6ct
@@ -265,12 +219,17 @@ in
     # Niri上でX11アプリを動かす互換レイヤーと、最小ランチャー。
     xwayland-satellite
     fuzzel
+  ]
+  ++ [
     wl-clipboard
-
+  ]
+  ++ lib.optionals (sessions.niri.enable || sessions.hyprland.enable) [
     # NiriとHyprlandで、ドラッグ配置した出力設定を各コンポジター専用
     # ファイルへ保存するGUI。Plasma/KScreenの設定には干渉しない。
-    nwgDisplaysNiriBpc
-
+    # Niri用のパッチはNiriを有効にしたホストでだけ当てる。
+    (if sessions.niri.enable then nwgDisplaysNiriBpc else nwg-displays)
+  ]
+  ++ lib.optionals shells.meridian.enable [
     # Hyprland専用のMeridianシェル。起動はHyprlandセッションに限定し、
     # PlasmaとNiriのシェル・壁紙・入力メソッド設定は変更しない。
     waybar
@@ -287,24 +246,34 @@ in
     cliphist
     playerctl
     brightnessctl
+  ]
+  ++ [
+    # 外部モニターの輝度 (DDC/CI)。上の hardware.i2c と対で、
+    # ~/.local/bin/monitor-brightness と Ukishima も使うので共通にする。
     ddcutil
+  ]
+  ++ lib.optionals shells.meridian.enable [
     pavucontrol
     networkmanagerapplet
     libnotify
     imagemagick
     kdePackages.polkit-kde-agent-1
-
+  ]
+  ++ [
     # ローカルのexeインストーラーやSteamライブラリをまとめて管理するランチャー。
     # Wineランナーはlutris自身が管理する。
     lutris
-
+  ]
+  ++ lib.optionals sessions.niri.enable [
     # 第11段階: Niriの標準ポータル経由で使う画面録画バックエンド。
     # KMS用の特権ラッパーは有効化せず、通常パッケージだけを導入する。
     gpu-screen-recorder
 
     # 第2段階: Niriセッションからのみ起動するNoctalia v5シェル。
+    # Niriを選ばないホストでは noctalia 入力は評価も取得もされない。
     noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default
-
+  ]
+  ++ [
     pciutils
     usbutils
     keyd

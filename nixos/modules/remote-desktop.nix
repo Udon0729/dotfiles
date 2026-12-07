@@ -102,6 +102,14 @@ let
   '';
 in
 {
+  # 配信・自動ログインはどれもHyprlandセッションが前提。
+  assertions = [
+    {
+      assertion = config.my.sessions.hyprland.enable;
+      message = "remote-desktop.nix は my.sessions.hyprland.enable = true が前提です。";
+    }
+  ];
+
   # MacからのリモートデスクトップをHyprland上のwayvnc(VNC)で提供する。
   # Mac側は標準の「画面共有」で vnc://<このPCのIP> に接続する。
   # 認証情報は ~/.config/wayvnc/config(ユーザー管理, 権限600)に置く。
@@ -127,7 +135,7 @@ in
   # 外出先でHyprlandが落ちる/ログアウトするとSDDMのログイン画面になり、Moonlightからは
   # パスワードを打てず復帰できない。SDDM起動時はHyprlandへ自動ログインさせる
   # (`sudo systemctl restart display-manager` でリモートから復帰できる)。
-  # 既定セッション(defaultSession = "plasma")は変えたくないので、autoLoginオプションではなく
+  # 既定セッション(my.sessions.default)は変えたくないので、autoLoginオプションではなく
   # SDDMの設定を直接書く。Relogin=falseなのでログアウト後は通常どおりログイン画面になる。
   services.displayManager.sddm.settings.Autologin = {
     User = "munaoka";

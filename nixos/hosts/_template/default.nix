@@ -16,6 +16,19 @@
 
   networking.hostName = "CHANGE-ME";
 
+  # 使うセッションとシェルだけを有効にする (modules/sessions.nix)。
+  # 選ばなかったセッションのパッケージやサービスは入らない。
+  my.sessions.hyprland = {
+    enable = true;
+    shells.capsule.enable = true; # Ukishima。shell_profile.lua の既定
+    # shells.ilyamiro.enable = true;
+    # shells.meridian.enable = true;
+    # shells.horizon.enable = true;
+  };
+  # my.sessions.plasma.enable = true; # Plasma 6
+  # my.sessions.niri.enable = true;   # Niri + Noctalia
+  # my.sessions.default = "hyprland"; # SDDMの既定。未指定なら plasma、hyprland、niri の順
+
   # Tailscale SSHは共通で有効。初回だけ `sudo tailscale up` でログインする。
 
   # 自宅LANにサービスを公開する場合だけ指定する(remote-desktop.nix などが使う)。

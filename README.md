@@ -23,6 +23,7 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 |---|---|
 | `nixos/flake.nix` | 入力のピン留めとホスト一覧 (`hosts = [ ... ]`) |
 | `nixos/modules/` | 全ホスト共通のデスクトップ構成。`default.nix` が共通セットを import する |
+| `nixos/modules/sessions.nix` | セッション (Plasma / Hyprland / Niri) と Hyprland のシェルの選択肢 (`my.sessions.*`) |
 | `nixos/modules/remote-desktop.nix` | オプトイン: Tailscale SSH、wayvnc、Sunshine、Hyprland 自動ログイン |
 | `nixos/hosts/nixos/` | この PC 固有: ハードウェア、性能調整、ホームサーバー、JIS キーボード ID、Steam 倍率 |
 | `nixos/hosts/_template/` | 新しいホストのひな形 (デスクトップのみ) |
@@ -32,6 +33,25 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 
 - `my.jisKeyboardIds` — JIS として扱うキーボードの keyd ID。空なら keyd は無効
 - `my.steamDesktopScaling` — Steam の UI 倍率。未指定なら素の Steam
+
+セッションと Hyprland のシェルもホストごとに選ぶ (`nixos/modules/sessions.nix`)。
+既定はすべて無効で、有効にしたものの専用パッケージとサービスだけが入る
+(Niri を選ばなければ Niri と Noctalia は取得もされない):
+
+```nix
+my.sessions = {
+  plasma.enable = true;              # Plasma 6
+  niri.enable = true;                # Niri + Noctalia
+  hyprland = {
+    enable = true;
+    shells.capsule.enable = true;    # Ukishima。ほかに ilyamiro / meridian / horizon
+  };
+  # default = "hyprland";            # SDDM の既定。未指定なら plasma、hyprland、niri の順
+};
+```
+
+ひな形は Hyprland + capsule だけ、`nixos` は Plasma / Niri / Hyprland
+(capsule、ilyamiro、meridian) を有効にしている。`remote-desktop.nix` は Hyprland が前提。
 
 ### 新しいPCを追加する (1コマンド)
 
