@@ -217,8 +217,18 @@ git add machines && nixos-rebuild switch --flake ~/dotfiles/nixos --sudo
 
 rsync でコピーしていた頃の PC では、`~/.config/hypr` などが実ディレクトリとして
 残っている。最初の適用のとき、Home Manager はそれらを消さずに `<名前>.pre-hm`
-へ退避してからリンクを張る。作業コピーと中身が同じことを確かめたら
-`.pre-hm` を消す。
+へ退避してからリンクを張る。退避されたものには、追跡していない実行時の生成物
+(`generated/`、選択中の壁紙へのリンク、qylock のテーマなど) も含まれるので、
+作業コピーに無いファイルだけを戻す:
+
+```sh
+for old in ~/.config/*.pre-hm ~/.local/share/*.pre-hm ~/.local/share/*/*.pre-hm; do
+  [ -d "$old" ] && cp -an "$old/." "${old%.pre-hm}/"   # 既にあるファイルは上書きしない
+done
+git -C ~/dotfiles status   # 追跡外で増えたものを確認
+```
+
+問題が無いことを確かめたら `.pre-hm` を消す。
 
 ## 方針
 
