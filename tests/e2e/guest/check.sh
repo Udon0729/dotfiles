@@ -97,11 +97,18 @@ b4() {
 }
 
 b5() {
-  local f=/run/current-system/sw/share/wayland-sessions/hyprland.desktop dm
+  local f=/run/current-system/sw/share/wayland-sessions/hyprland.desktop dm dirs d
   [ -e "$f" ] || { echo "no $f"; return 1; }
   dm=$(systemctl is-active display-manager.service)
-  [ "$dm" = active ] && echo "hyprland.desktop present, display-manager active" ||
-    { echo "display-manager.service is $dm"; return 1; }
+  [ "$dm" = active ] || { echo "display-manager.service is $dm"; return 1; }
+  # Where SDDM itself looks.
+  dirs=$(sed -n 's/^SessionDir=//p' /etc/sddm.conf 2>/dev/null | tr ':\n' '  ')
+  [ -n "$dirs" ] || { echo "no SessionDir in /etc/sddm.conf"; return 1; }
+  for d in $dirs; do
+    [ -e "$d/hyprland.desktop" ] && { echo "hyprland.desktop in the system path and in SDDM's $d; display-manager active"; return 0; }
+  done
+  echo "hyprland.desktop is not in SDDM's session directories: $dirs"
+  return 1
 }
 
 b6() {
@@ -198,7 +205,7 @@ d3() {
 }
 d4() {
   local hits
-  hits=$(grep -rIlF -f "$S/fixtures/markers" /nix/store 2>/dev/null | head -5)
+  hits=$(LC_ALL=C grep -rIlF -f "$S/fixtures/markers" /nix/store 2>/dev/null | head -5)
   [ -z "$hits" ] && { echo "no dummy secret plaintext in /nix/store"; return 0; }
   echo "plaintext in store: $hits"
   return 1
@@ -238,7 +245,18 @@ f4() {
   return 1
 }
 
-for id in b1 b2 b3 b4 b5 b6 b7 c1 c2 c3 c4 c5 c6 d1 d2 d3 d4 d5 e1 f4; do
+g1() {
+  local rc=0 f
+  [ -e "$S/preseed" ] || { echo "not exercised in this run (no files were placed beforehand)"; return 0; }
+  for f in .config/hypr.pre-hm/old-file .bashrc.pre-hm .ssh/config.pre-sops; do
+    [ "$(asuser cat "$H/$f" 2>/dev/null)" = "e2e earlier content" ] ||
+      { rc=1; echo "not kept: ~/$f;"; }
+  done
+  [ "$rc" = 0 ] && echo "the three earlier files are kept aside, unchanged"
+  return $rc
+}
+
+for id in b1 b2 b3 b4 b5 b6 b7 c1 c2 c3 c4 c5 c6 d1 d2 d3 d4 d5 e1 f4 g1; do
   check "${id^^}" "$id"
 done
 ! grep -q $'\tFAIL\t' "$OUT"

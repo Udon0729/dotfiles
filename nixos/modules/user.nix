@@ -11,7 +11,6 @@ in
   options.my.user = {
     name = lib.mkOption {
       type = lib.types.str;
-      example = "alice";
       description = "このPCのログインユーザー。";
     };
     home = lib.mkOption {
@@ -24,7 +23,6 @@ in
 
   options.my.dotfiles.path = lib.mkOption {
     type = lib.types.str;
-    example = "/home/alice/dotfiles";
     description = ''
       このリポジトリの作業コピーの絶対パス。~/.config などはここへの
       リンクになる (modules/home.nix)。

@@ -46,7 +46,7 @@
 | B2 | `/run/current-system` が、テスト対象のコミットの `nixosConfigurations.<ホスト名>` の toplevel と同じストアパス |
 | B3 | ホスト名が指定した名前 |
 | B4 | 失敗した system ユニットが無い (`systemctl --failed` が空) |
-| B5 | Hyprland セッションが選べる: `/run/current-system/sw/share/wayland-sessions/hyprland.desktop` があり、`display-manager.service` が active |
+| B5 | Hyprland セッションが選べる: `/run/current-system/sw/share/wayland-sessions/hyprland.desktop` があり、`display-manager.service` が active。加えて (初回の実行後に追加)、SDDM が実際に読むセッションのディレクトリ (`/etc/sddm.conf` の `SessionDir`) にも `hyprland.desktop` がある |
 | B6 | 選んだシェル (ひな形の既定 = capsule / Ukishima) の実行ファイル `quickshell` が PATH にある |
 | B7 | ユーザー `<ユーザー>` が存在し、`wheel` に属し、ログインできるパスワードを持つ (`/etc/shadow` のハッシュが空でもロックでもない) |
 
@@ -91,6 +91,15 @@
 | F2 | テスト対象のコミットで、`nixos/hosts/<名前>/` と `machines/<名前>/` の外に (この検査自身が探す文字列を書いている `tests/e2e/` を除く)、ユーザー名 `munaoka` の直書きが無い (`git grep -n munaoka`) |
 | F3 | 同じく、ホスト名 `nixos` を前提にした記述が無い: `ASSET_HOST=nixos`、`hosts/nixos`、`machines/nixos`、`#nixos`、`nixosConfigurations.nixos` |
 | F4 | 再起動後の VM のホームと `/etc` に、`munaoka` を含むパスへのリンクや設定値が無い (`~/.config`、`~/.local`、`~/.ssh`、`/etc` を検索) |
+
+### G. 既にあるファイルを消さない
+
+2 通り目の組み合わせでは、1 コマンドの前に `~/.config/hypr/old-file`、`~/.bashrc`、
+`~/.ssh/config` を置いておく (rsync 方式だった機体からの移行を模す)。
+
+| ID | 基準 |
+|---|---|
+| G1 | 先に置いたファイルが、内容そのままで退避先 (`~/.config/hypr.pre-hm/old-file`、`~/.bashrc.pre-hm`、`~/.ssh/config.pre-sops`) に残っている。A〜F はこの場合も全項目通る |
 
 ## 記録
 

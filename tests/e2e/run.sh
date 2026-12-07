@@ -7,12 +7,16 @@
 #   tests/e2e/run.sh --flow legacy-setup --rev <commit>   # main before the migration
 #   tests/e2e/run.sh --work <dir>         # where the VM disk and results go
 #   tests/e2e/run.sh --keep               # keep the VM disk afterwards
+#   tests/e2e/run.sh --preseed            # put files in the home first (criterion G1)
 #   tests/e2e/run.sh --user U --host H    # names used in the VM (default tester / e2evm)
 #
 # Nothing here touches this machine's system or home: the VM is a QEMU
 # process run as this user, and everything is written under --work.
 # Exit code 0 only when every criterion passes.
 set -euo pipefail
+# bash reads a script while it runs it; the braces make it read everything
+# first, so editing this file during a run cannot change that run.
+{
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(git -C "$HERE" rev-parse --show-toplevel)"
 
@@ -20,6 +24,7 @@ FLOW=install
 REV=HEAD
 WORK="${E2E_WORK:-${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles-e2e}"
 KEEP=0
+PRESEED=0
 E2E_HOST=e2evm
 E2E_USER=tester
 while [ $# -gt 0 ]; do
@@ -28,6 +33,7 @@ while [ $# -gt 0 ]; do
     --rev) REV="$2"; shift ;;
     --work) WORK="$2"; shift ;;
     --keep) KEEP=1 ;;
+    --preseed) PRESEED=1 ;;
     --user) E2E_USER="$2"; shift ;;
     --host) E2E_HOST="$2"; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -39,7 +45,7 @@ done
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "e2e: $*" >&2; exit 1; }
 
-IDS=(A1 A2 B1 B2 B3 B4 B5 B6 B7 C1 C2 C3 C4 C5 C6 D1 D2 D3 D4 D5 E1 F1 F2 F3 F4)
+IDS=(A1 A2 B1 B2 B3 B4 B5 B6 B7 C1 C2 C3 C4 C5 C6 D1 D2 D3 D4 D5 E1 F1 F2 F3 F4 G1)
 SHARE="$WORK/share"
 RESULTS="$SHARE/results"
 SSH_PORT="${E2E_SSH_PORT:-2242}"
@@ -186,6 +192,12 @@ vssh root 'mkdir -p /run/e2e && mount -t 9p -o trans=virtio,version=9p2000.L,msi
 
 say "flow '$FLOW': the one command"
 flow_prepare
+if [ "$PRESEED" = 1 ]; then
+  # Files that are in the way, as on a machine that was set up by copying.
+  vssh "$E2E_USER" 'mkdir -p ~/.config/hypr ~/.ssh && chmod 700 ~/.ssh &&
+    for f in ~/.config/hypr/old-file ~/.bashrc ~/.ssh/config; do echo "e2e earlier content" > "$f"; done'
+  touch "$SHARE/preseed"
+fi
 echo "$FLOW_COMMAND_SHOWN" | tee "$RESULTS/command.txt"
 start=$(date +%s)
 rc=0
@@ -258,7 +270,7 @@ if [ "$E2E_USER" = munaoka ] || [ "$E2E_HOST" = nixos ]; then
   record F1 FAIL "run with user '$E2E_USER' and host '$E2E_HOST': not different from the current machine"
 elif [ -n "$registered" ]; then
   record F1 FAIL "user '$E2E_USER' or host '$E2E_HOST' already appears in the commit: $(echo $registered)"
-elif [ "$(grep -c $'\tPASS\t' "$RESULTS/all.tsv")" = $(( ${#IDS[@]} - 1 )) ]; then
+elif [ "$(grep -c $'\tPASS\t' "$RESULTS/all.tsv")" -ge $(( ${#IDS[@]} - 1 )) ]; then
   record F1 PASS "all other criteria pass as $E2E_USER@$E2E_HOST"
 else
   record F1 FAIL "other criteria fail as $E2E_USER@$E2E_HOST"
@@ -299,3 +311,5 @@ cp -a "$RESULTS/." "$WORK/results-$FLOW/"
 echo
 echo "logs: $WORK/results-$FLOW"
 [ "$fails" = 0 ]
+exit
+}

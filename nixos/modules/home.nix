@@ -10,7 +10,7 @@
 #
 #   config/<名前>/           -> ~/.config/<名前>
 #     (environment.d と fontconfig はファイルごと)
-#   home/<ファイル>          -> ~/<ファイル>
+#   home/<ファイル>          -> ~/<ファイル> (リンクとして追跡しているものは同じリンク)
 #   share/<名前>/            -> ~/.local/share/<名前>
 #   share/{icons,quickshell,themes}/<名前>/ -> ~/.local/share/.../<名前>
 #   state/<ファイル>         -> ~/.local/state/<ファイル> (無いときだけコピー)
@@ -47,7 +47,18 @@ let
     (d: if lib.elem d sharedParents then map (c: "${d}/${c}") (dirsIn (src + "/share/${d}")) else [ d ])
     (dirsIn (src + "/share"));
 
-  homeFiles = filesIn (src + "/home");
+  # home/ の中身。リンクとして追跡しているもの (例: starship.toml ->
+  # touhou-theme/current/starship.toml) は、作業コピーへリンクすると相対
+  # パスが作業コピーの中で解決されてしまうので、同じリンクをホームに作る。
+  walk = dir: rel:
+    lib.concatLists (lib.mapAttrsToList
+      (name: type:
+        let path = if rel == "" then name else "${rel}/${name}"; in
+        if type == "directory" then walk (dir + "/${name}") path else [ { inherit path type; } ])
+      (entries dir));
+  homeEntries = walk (src + "/home") "";
+  homeFiles = map (e: e.path) (lib.filter (e: e.type != "symlink") homeEntries);
+  homeLinks = map (e: e.path) (lib.filter (e: e.type == "symlink") homeEntries);
   stateFiles = filesIn (src + "/state");
 
   # 機体ごとのファイル (モニター配置など)。リンク済みの config/<名前>/ の
@@ -98,6 +109,16 @@ in
         ${lib.concatMapStrings (f: ''
           seed ${lib.escapeShellArg "${src + "/state"}/${f}"} "''${XDG_STATE_HOME:-$HOME/.local/state}"/${lib.escapeShellArg f}
         '') stateFiles}
+        ${lib.concatMapStrings (f: ''
+          # home/ でリンクとして追跡しているもの: 同じリンクをホームに作る。
+          want="$(readlink ${lib.escapeShellArg "${src + "/home"}/${f}"})"
+          dst="$HOME"/${lib.escapeShellArg f}
+          if [ "$(readlink "$dst" 2>/dev/null)" != "$want" ] && [[ ! -v DRY_RUN ]]; then
+            if [ -e "$dst" ] || [ -L "$dst" ]; then mv -f "$dst" "$dst.pre-hm"; fi
+            mkdir -p "$(dirname "$dst")"
+            ln -s "$want" "$dst"
+          fi
+        '') homeLinks}
         repo=${lib.escapeShellArg repo}
         if [ -d "$repo/config" ] && [[ ! -v DRY_RUN ]]; then
           ${lib.concatMapStrings (f: ''

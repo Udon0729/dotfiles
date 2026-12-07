@@ -50,8 +50,8 @@ nixos-rebuild switch --flake ~/dotfiles/nixos --sudo   # ホスト名で構成�
 ### 通しテスト
 
 ```sh
-tests/e2e/run.sh                              # ユーザー tester、ホスト e2evm の空の VM
-tests/e2e/run.sh --user alice --host labbox   # 別の名前で
+tests/e2e/run.sh                                   # 既定の名前の空の VM で
+tests/e2e/run.sh --user <ユーザー名> --host <ホスト名>  # 別の名前で
 ```
 
 空の NixOS の VM (QEMU) で上の 1 コマンドを実行し、再起動後に

@@ -102,6 +102,9 @@ in
         withUWSM = false;
         xwayland.enable = true;
       };
+      # セッションの定義 (hyprland.desktop) をシステムのパスにも出す。
+      # Plasma を入れないホストでは、これが無いと sw/share/wayland-sessions が作られない。
+      environment.pathsToLink = [ "/share/wayland-sessions" ];
 
       # 第23段階: Hyprland専用のOverviewプラグイン。固定パスだけを公開し、
       # Plasma、SDDMやユーザーのHyprpm状態には干渉させない。
