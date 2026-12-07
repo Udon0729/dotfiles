@@ -16,6 +16,7 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 | `targets.sh` | — | 各スクリプトが共有する管理対象の定義 |
 | `setup.sh` | — | 新しい PC を一括でセットアップする |
 | `fetch-assets.sh` | — | 壁紙など git に入れない大きなファイルを取得する |
+| `secrets.sh` | — | 暗号化した秘密 (`nixos/secrets/`) と、その復号鍵を扱う |
 
 ## NixOS 構成
 
@@ -24,6 +25,8 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 | `nixos/flake.nix` | 入力のピン留めとホスト一覧 (`hosts = [ ... ]`) |
 | `nixos/modules/` | 全ホスト共通のデスクトップ構成。`default.nix` が共通セットを import する |
 | `nixos/modules/remote-desktop.nix` | オプトイン: Tailscale SSH、wayvnc、Sunshine、Hyprland 自動ログイン |
+| `nixos/modules/secrets.nix` | 秘密の復号と配置 (sops-nix)。一覧は `nixos/secrets/manifest.nix` |
+| `nixos/secrets/` | 秘密の一覧と配置先 (`manifest.nix`)、age で暗号化した値 (`secrets.yaml`) |
 | `nixos/hosts/nixos/` | この PC 固有: ハードウェア、性能調整、ホームサーバー、JIS キーボード ID、Steam 倍率 |
 | `nixos/hosts/_template/` | 新しいホストのひな形 (デスクトップのみ) |
 | `nixos/patches/` | パッケージへ当てるパッチ |
@@ -45,12 +48,13 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
 `setup.sh <ホスト名>` が順に行うこと (途中で止まっても再実行できる):
 
 1. `nixos/hosts/<ホスト名>/` をひな形とその PC のハードウェア設定から作る
-2. システムをビルドして切り替え、`/etc/nixos` にも反映する
-3. Tailscale に参加する (初回はブラウザでログイン)
-4. ユーザーセッションを反映する: `~/.config`、ホームのファイル、Ukishima シェル、
+2. 秘密の復号鍵を 1Password から取り出して置く (1Password に1回サインインする)
+3. システムをビルドして切り替え、`/etc/nixos` にも反映する。このとき SSH 鍵と
+   設定、天気ウィジェットの API キー、GitHub のトークンが配置される
+4. Tailscale に参加する (初回はブラウザでログイン)
+5. ユーザーセッションを反映する: `~/.config`、ホームのファイル、Ukishima シェル、
    qylock、アイコン、セッションの初期状態 (壁紙やテーマの選択)
-5. 壁紙、qylock のテーマ、SSH 鍵と設定、天気ウィジェットの API キーを
-   `nixos` から Tailscale SSH 経由で取得する
+6. 壁紙と qylock のテーマを `nixos` から Tailscale SSH 経由で取得する
 
 終わったら再起動し、ログイン画面のセッション選択で Hyprland を選ぶ。
 
@@ -59,16 +63,59 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
 - モニター配置: nwg-displays で配置してから `./sync.sh` → コミット
   (`machines/<ホスト名>/` に保存される)
 - 新しいホストのコミットと push
+- 機体間でコピーできないログイン: Claude Code、Codex、wrangler、Antigravity、
+  Zed、ブラウザ (下の「秘密」を参照)
 
 `./setup.sh <ホスト名> --build-only` は、ホスト定義の作成とビルドだけを行い、
 システムには何も反映しない。
 
-### git に入れないもの (壁紙、qylock のテーマ、SSH 鍵、API キー)
+### 秘密 (SSH 鍵、API キー、トークン)
 
-大きなアセット (`targets.sh` の `ASSET_DIRS`) と秘密のファイル (`SECRET_FILES`:
-`~/.ssh` の鍵と config、天気ウィジェットの `.env`) は git には入れず、持っている
-PC から rsync で直接運ぶ (取得元は `ASSET_HOST`)。秘密のファイルは手元に無い
-場合だけコピーし、既にある鍵は置き換えない。
+秘密は age で暗号化して git に入れてある (sops-nix)。システムを有効化すると
+復号され、ユーザーのホームに配置される。Tailscale も他の PC も要らない。
+
+| 名前 | 配置先 | 備考 |
+|---|---|---|
+| `ssh_id_ed25519`、`ssh_id_ed25519_pub` | `~/.ssh/id_ed25519`、`.pub` | |
+| `ssh_config` | `~/.ssh/config` | |
+| `ssh_known_hosts` | `~/.ssh/known_hosts` | 無い場合だけコピー (ssh が追記するため) |
+| `weather_env` | `~/.config/hypr/scripts/quickshell/calendar/.env` | 天気ウィジェットの API キー |
+| `github_token` | `/run/secrets/github_token` | `setup.sh` が `gh auth login --with-token` で登録 |
+
+一覧と配置先の定義は `nixos/secrets/manifest.nix` だけにある。配置先は
+`/run/secrets/<名前>` へのリンクで、所有者は `munaoka`、モードは 0600。同じ場所に
+別の中身のファイルが既にあった場合は `<名前>.pre-sops` として残る。
+
+復号に使う age の秘密鍵はリポジトリには無く、1Password にある
+(既定: vault `Private`、アイテム `dotfiles-sops-age-key`、フィールド `password`。
+`targets.sh` の `SOPS_OP_*` で変更する)。各 PC には `/var/lib/sops-nix/key.txt`
+として root だけが読める形で置く。
+
+```sh
+./secrets.sh unlock            # 1Password から鍵を取り出して置く (setup.sh が実行する)
+./secrets.sh unlock <ファイル>  # 1Password を使わず、鍵のファイルから置く
+./secrets.sh list              # 秘密の名前と配置先
+./secrets.sh check             # 復号して、この PC のファイルと照合する
+./secrets.sh capture           # この PC のファイルから secrets.yaml を作り直す
+./secrets.sh register <ファイル> # 鍵を 1Password に保存する (最初の1回)
+```
+
+秘密を足す・更新する: `manifest.nix` に1行足し (更新だけなら不要)、その秘密を
+持っている PC で `./secrets.sh capture` → コミット。暗号化は公開鍵だけで行うので
+鍵は要らない。1Password CLI (`op`) は必要なときだけ nixpkgs から取得する。
+
+入れていないもの:
+
+- Claude Code、Codex、wrangler のログイン。OAuth のリフレッシュトークンは使う
+  たびに更新され、コピーすると片方の PC が無効になるので、PC ごとにログインする
+- keyring にあるもの (Antigravity、Zed の GitHub アカウント、ブラウザ)。
+  ログインパスワードで暗号化されているので、PC ごとにログインする
+- Tailscale。初回だけ `sudo tailscale up` でログインする
+
+### git に入れないもの (壁紙、qylock のテーマ)
+
+大きなアセット (`targets.sh` の `ASSET_DIRS`) は git には入れず、持っている PC から
+rsync で直接運ぶ (取得元は `ASSET_HOST`)。
 
 ```sh
 ./fetch-assets.sh              # nixos から Tailscale SSH 経由で取得
@@ -147,4 +194,4 @@ sudo nixos-rebuild switch --flake /etc/nixos   # ホスト名で構成が選ば�
 - `main` はこの PC で動いている構成。試作中の rice はブランチに置く (例: `rice/horizon`)
 - `*backup*` / `*.bak` は git の履歴で代替するため追跡しない
 - 生成物 (monitors.lua, monitor.kdl, noctalia.kdl など) は nwg-displays / Noctalia が書き換えるため、`machines/<ホスト名>/` に置く。コミット前に diff を確認する
-- `.env` などの秘密情報は追跡しない (`sync.sh` / `deploy.sh` も触らない)
+- 秘密情報は平文では追跡しない。`.env` は `sync.sh` / `deploy.sh` も触らず、引き継ぐものは暗号化して `nixos/secrets/` に置く

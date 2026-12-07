@@ -36,12 +36,18 @@ ASSET_DIRS=(Pictures/Wallpapers .local/share/qylock-trial/repo
   .local/share/qylock-trial/astronaut)
 ASSET_HOST=nixos
 
-# Private files, relative to $HOME, that must never be in git: the SSH key
-# and client config (lab servers), and the weather widget's API key.
-# fetch-assets.sh copies them directly from ASSET_HOST, machine to machine,
-# and never replaces a file that already exists here.
-SECRET_FILES=(.ssh/config .ssh/id_ed25519 .ssh/id_ed25519.pub
-  .ssh/known_hosts .config/hypr/scripts/quickshell/calendar/.env)
+# Secrets (SSH key and config, API keys, the GitHub token) are in git,
+# encrypted with sops: nixos/secrets/manifest.nix lists them and where they
+# go, nixos/modules/secrets.nix places them. secrets.sh works with these.
+SOPS_FILE="${SOPS_FILE:-nixos/secrets/secrets.yaml}"
+SOPS_MANIFEST="${SOPS_MANIFEST:-nixos/secrets/manifest.nix}"
+# Where the age private key that decrypts them is installed (root only).
+SOPS_KEY_FILE="${SOPS_KEY_FILE:-/var/lib/sops-nix/key.txt}"
+# Where that key is kept: a 1Password item, read as
+# op://$SOPS_OP_VAULT/$SOPS_OP_ITEM/$SOPS_OP_FIELD.
+SOPS_OP_VAULT="${SOPS_OP_VAULT:-Private}"
+SOPS_OP_ITEM="${SOPS_OP_ITEM:-dotfiles-sops-age-key}"
+SOPS_OP_FIELD="${SOPS_OP_FIELD:-password}"
 
 # Upstream of qylock-trial/repo, used when ASSET_HOST cannot be reached.
 QYLOCK_URL=https://github.com/Darkkal44/qylock.git

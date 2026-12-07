@@ -100,6 +100,9 @@ for t in "${TARGETS[@]}"; do
         "$REPO/nixos/" /etc/nixos/
       echo "deployed /etc/nixos (snapshot: $SNAP_DIR/nixos)"
       echo "  rebuild with: sudo nixos-rebuild switch --flake /etc/nixos"
+      # The configuration decrypts nixos/secrets/ when it is activated.
+      [ -e "$SOPS_KEY_FILE" ] ||
+        echo "  first install the secrets key: ./secrets.sh unlock  (no key at $SOPS_KEY_FILE)"
       ;;
     home)
       for f in "${HOME_FILES[@]}"; do
