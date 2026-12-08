@@ -24,7 +24,18 @@ REPO="$(pwd)"
 source ./targets.sh
 
 export NIX_CONFIG="${NIX_CONFIG:-experimental-features = nix-command flakes}"$'\n'"warn-dirty = false"
-OP_REF="op://$SOPS_OP_VAULT/$SOPS_OP_ITEM/$SOPS_OP_FIELD"
+# The vault is optional: left empty, 1Password uses the account's own default
+# vault (its name differs by account type and language), and the item is
+# found by its title.
+OP_VAULT_ARGS=()
+[ -z "$SOPS_OP_VAULT" ] || OP_VAULT_ARGS=(--vault "$SOPS_OP_VAULT")
+OP_REF="1Password item '$SOPS_OP_ITEM' (field $SOPS_OP_FIELD${SOPS_OP_VAULT:+, vault $SOPS_OP_VAULT})"
+
+# Print the key held in 1Password.
+op_key() {
+  "$OP" item get "$SOPS_OP_ITEM" "${OP_VAULT_ARGS[@]}" \
+    --fields "label=$SOPS_OP_FIELD" --reveal
+}
 
 die() { echo "secrets: $*" >&2; exit 1; }
 
@@ -107,11 +118,11 @@ cmd_unlock() {
   else
     op_signin
     echo "reading $OP_REF" >&2
-    "$OP" read --no-newline "$OP_REF" 2>"$WORK/op.err" | tr -d '\r' > "$WORK/read.txt" || {
+    op_key 2>"$WORK/op.err" | tr -d '\r' > "$WORK/read.txt" || {
       sed 's/^/  /' "$WORK/op.err" >&2
       die "could not read $OP_REF
-       check the vault and item names ('op vault list', 'op item list') and
-       set SOPS_OP_VAULT / SOPS_OP_ITEM / SOPS_OP_FIELD in targets.sh"
+       check the item name ('op item list') and set SOPS_OP_ITEM /
+       SOPS_OP_FIELD / SOPS_OP_VAULT in targets.sh"
     }
     key_line "$WORK/read.txt" > "$WORK/key.txt"
     [ -z "${OP_CONFIG_DIR:-}" ] || "$OP" signout >/dev/null 2>&1 || true
@@ -137,7 +148,7 @@ cmd_register() {
   [ "$got" = "$want" ] || die "$from does not open $SOPS_FILE"
 
   op_signin
-  if "$OP" read --no-newline "$OP_REF" >"$WORK/have.txt" 2>/dev/null; then
+  if op_key >"$WORK/have.txt" 2>/dev/null; then
     [ "$("$age_keygen" -y "$WORK/have.txt" 2>/dev/null)" = "$want" ] &&
       { echo "already in 1Password: $OP_REF"; return; }
     die "$OP_REF exists and holds something else; rename or remove that item first"
@@ -151,11 +162,11 @@ cmd_register() {
         { id: "notesPlain", type: "STRING", purpose: "NOTES", label: "notesPlain",
           value: "age key for the sops secrets in the dotfiles repository (nixos/secrets). Read by ./secrets.sh unlock." }
       ] }' |
-    "$OP" item create --vault "$SOPS_OP_VAULT" - >/dev/null ||
-    die "could not create the item in vault '$SOPS_OP_VAULT' ('op vault list' shows the names)"
+    "$OP" item create "${OP_VAULT_ARGS[@]}" - >/dev/null ||
+    die "could not create the item${SOPS_OP_VAULT:+ in vault '$SOPS_OP_VAULT'} ('op vault list' shows the vault names)"
 
   # Read it back the way a new machine will.
-  "$OP" read --no-newline "$OP_REF" > "$WORK/have.txt" || die "saved, but $OP_REF cannot be read back"
+  op_key > "$WORK/have.txt" || die "saved, but $OP_REF cannot be read back"
   [ "$("$age_keygen" -y "$WORK/have.txt" 2>/dev/null)" = "$want" ] ||
     die "saved, but what $OP_REF returns is not the key"
   echo "saved and read back: $OP_REF"

@@ -15,9 +15,9 @@ SOPS_FILE="${SOPS_FILE:-nixos/secrets/secrets.yaml}"
 SOPS_MANIFEST="${SOPS_MANIFEST:-nixos/secrets/manifest.nix}"
 # Where the age private key that decrypts them is installed (root only).
 SOPS_KEY_FILE="${SOPS_KEY_FILE:-/var/lib/sops-nix/key.txt}"
-# Where that key is kept: a 1Password item, read as
-# op://$SOPS_OP_VAULT/$SOPS_OP_ITEM/$SOPS_OP_FIELD.
-SOPS_OP_VAULT="${SOPS_OP_VAULT:-Private}"
+# Where that key is kept: a 1Password item, found by its title (and vault,
+# when SOPS_OP_VAULT is set).
+SOPS_OP_VAULT="${SOPS_OP_VAULT:-}" # empty: the account's default vault
 SOPS_OP_ITEM="${SOPS_OP_ITEM:-dotfiles-sops-age-key}"
 SOPS_OP_FIELD="${SOPS_OP_FIELD:-password}"
 

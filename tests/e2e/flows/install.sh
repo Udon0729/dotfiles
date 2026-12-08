@@ -49,6 +49,7 @@ T
 case "$1" in
   whoami) echo "e2e@invalid" ;;
   read) grep '^AGE-SECRET-KEY-' /run/e2e/stubs/age-key.txt | tr -d '\n' ;;
+  item) [ "$2" = get ] && grep '^AGE-SECRET-KEY-' /run/e2e/stubs/age-key.txt ;;
   *) exit 0 ;;
 esac
 S

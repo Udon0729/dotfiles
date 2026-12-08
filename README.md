@@ -132,7 +132,7 @@ my.sessions = {
 別の中身のファイルが既にあった場合は `<名前>.pre-sops` として残る。
 
 復号に使う age の秘密鍵はリポジトリには無く、1Password にある
-(既定: vault `Private`、アイテム `dotfiles-sops-age-key`、フィールド `password`。
+(既定: アカウントの既定の vault、アイテム `dotfiles-sops-age-key`、フィールド `password`。
 `targets.sh` の `SOPS_OP_*` で変更する)。各 PC には `/var/lib/sops-nix/key.txt`
 として root だけが読める形で置く。
 
