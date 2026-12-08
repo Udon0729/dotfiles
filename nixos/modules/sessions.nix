@@ -1,7 +1,7 @@
 { config, lib, pkgs, ... }:
 
 # デスクトップセッションと、Hyprland 上で動かすシェルをホストごとに選ぶ。
-# 既定はすべて無効。使うものだけを hosts/<名前>/default.nix で有効にする:
+# 既定の選択は defaults.nix にある。機体ごとに hosts/<名前>/default.nix で変える:
 #
 #   my.sessions.hyprland.enable = true;
 #   my.sessions.hyprland.shells.capsule.enable = true;

@@ -86,10 +86,11 @@ tests/e2e/run.sh --user <ユーザー名> --host <ホスト名>  # 別の名前�
 | `nixos/modules/user.nix` | ユーザー名とリポジトリの置き場所 (`my.user.name`、`my.dotfiles.path`)。ほかのモジュールはここから引く |
 | `nixos/modules/home.nix` | ユーザー設定: ホームからこのリポジトリへのリンク (Home Manager) |
 | `nixos/modules/secrets.nix` | 秘密の配置 (sops-nix) |
+| `nixos/modules/defaults.nix` | どの機体にも引き継ぐ既定の選択 (セッションとシェル) |
 | `nixos/modules/sessions.nix` | セッション (Plasma / Hyprland) と Hyprland のシェルの選択肢 (`my.sessions.*`) |
 | `nixos/modules/remote-desktop.nix` | オプトイン: wayvnc、Sunshine、Hyprland 自動ログイン |
-| `nixos/hosts/<ホスト名>/` | その PC 固有: ハードウェア、ユーザー名、選んだセッション、オプトインのモジュール |
-| `nixos/hosts/_template/` | 新しいホストのひな形 (デスクトップのみ)。`install.sh` が使う |
+| `nixos/hosts/<ホスト名>/` | その PC 固有: ハードウェア、ユーザー名、既定から外すセッション、オプトインのモジュール |
+| `nixos/hosts/_template/` | 新しいホストのひな形。`install.sh` が使う |
 
 機体ごとに変わる値はホスト側 (`nixos/hosts/<ホスト名>/default.nix`) だけに書く:
 
@@ -98,21 +99,23 @@ tests/e2e/run.sh --user <ユーザー名> --host <ホスト名>  # 別の名前�
 - `my.steamDesktopScaling` — Steam の UI 倍率。未指定なら素の Steam
 - `my.lanSubnet` — 自宅 LAN にサービスを公開する場合の範囲
 
-セッションと Hyprland のシェルもホストごとに選ぶ (`nixos/modules/sessions.nix`)。
-既定はすべて無効で、有効にしたものの専用パッケージとサービスだけが入る:
+セッションと Hyprland のシェルは、どの機体でも同じものが既定で入る
+(`nixos/modules/defaults.nix`): Plasma と Hyprland、シェルは capsule / ilyamiro /
+Meridian。新しい機体でも何も書かずにこの構成になる。外したい機体だけ、その機体の
+`nixos/hosts/<ホスト名>/default.nix` に書く:
 
 ```nix
-my.sessions = {
-  plasma.enable = true;              # Plasma 6
-  hyprland = {
-    enable = true;
-    shells.capsule.enable = true;    # Ukishima。ほかに ilyamiro / meridian / horizon
-  };
-  # default = "hyprland";            # SDDM の既定。未指定なら Plasma があれば plasma
-};
+my.sessions.plasma.enable = false;                    # Plasma を入れない
+my.sessions.hyprland.shells.meridian.enable = false;  # Meridian を入れない
+my.sessions.default = "hyprland";                     # SDDM の既定。未指定なら plasma
 ```
 
-ひな形は Hyprland + capsule だけを有効にしている。
+外したセッションやシェルの専用パッケージとサービスは入らない。
+
+引き継がれないのは、その機体のハードウェアや役割に結び付くものだけで、
+`nixos/hosts/<ホスト名>/` に置く: カーネルパラメーター、性能調整、JIS キーボードの
+ID、Steam の倍率、自宅 LAN の範囲、リモートデスクトップの受け側
+(`modules/remote-desktop.nix`)、ホームサーバー (`hosts/nixos/homeserver.nix`)。
 
 ### 秘密 (SSH 鍵、API キー、トークン)
 

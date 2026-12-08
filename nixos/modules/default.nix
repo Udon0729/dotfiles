@@ -1,6 +1,6 @@
 # 全ホスト共通のデスクトップ構成。各ホストは hosts/<名前>/default.nix から
 # これを import し、機体固有の値とオプトインのモジュールだけを足す。
-# セッションとシェルは sessions.nix の my.sessions.* でホストごとに選ぶ
+# セッションとシェルの既定は defaults.nix にあり、sessions.nix の my.sessions.* でホストごとに変えられる
 # (ilyamiro-shell / horizon-shell / qylock は選んだシェルの分だけ有効になる)。
 {
   imports = [
@@ -8,6 +8,7 @@
     ./home.nix
     ./desktop.nix
     ./sessions.nix
+    ./defaults.nix
     ./lan.nix
     ./tailscale.nix
     ./jis-keyboard.nix

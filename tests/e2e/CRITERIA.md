@@ -47,7 +47,7 @@
 | B3 | ホスト名が指定した名前 |
 | B4 | 失敗した system ユニットが無い (`systemctl --failed` が空) |
 | B5 | Hyprland セッションが選べる: `/run/current-system/sw/share/wayland-sessions/hyprland.desktop` があり、`display-manager.service` が active。加えて (初回の実行後に追加)、SDDM が実際に読むセッションのディレクトリ (`/etc/sddm.conf` と `/etc/sddm.conf.d/*.conf` の `SessionDir`) にも `hyprland.desktop` がある |
-| B6 | 選んだシェル (ひな形の既定 = capsule / Ukishima) の実行ファイル `quickshell` が PATH にある |
+| B6 | 既定のシェル (capsule / Ukishima) の実行ファイル `quickshell` が PATH にある |
 | B7 | ユーザー `<ユーザー>` が存在し、`wheel` に属し、ログインできるパスワードを持つ (`/etc/shadow` のハッシュが空でもロックでもない) |
 
 ### C. ユーザー設定

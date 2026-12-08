@@ -1,4 +1,4 @@
-# 新しいホストのひな形 (デスクトップのみ)。
+# 新しいホストのひな形。デスクトップの構成は共通 (modules/) から引き継がれる。
 #
 # install.sh がこれを hosts/<ホスト名>/ へ写し、その PC のホスト名、実行した
 # ユーザー、リポジトリの置き場所、インストール時のバージョンを書き込み、
@@ -22,17 +22,12 @@
   my.user.name = "@USER@";
   my.dotfiles.path = "@DOTFILES@";
 
-  # 使うセッションとシェルだけを有効にする (modules/sessions.nix)。
-  # 選ばなかったセッションのパッケージやサービスは入らない。
-  my.sessions.hyprland = {
-    enable = true;
-    shells.capsule.enable = true; # Ukishima。shell_profile.lua の既定
-    # shells.ilyamiro.enable = true;
-    # shells.meridian.enable = true;
-    # shells.horizon.enable = true;
-  };
-  # my.sessions.plasma.enable = true; # Plasma 6
-  # my.sessions.default = "hyprland"; # SDDMの既定。未指定なら Plasma があれば plasma
+  # セッションとシェルは既定で Plasma と Hyprland (capsule / ilyamiro / Meridian) が
+  # 入る (modules/defaults.nix)。この機体で外すものだけをここに書く:
+  # my.sessions.plasma.enable = false;
+  # my.sessions.hyprland.shells.meridian.enable = false;
+  # my.sessions.hyprland.shells.horizon.enable = true; # Horizon rice を足す
+  # my.sessions.default = "hyprland"; # SDDMの既定。未指定なら plasma
 
   # Tailscale SSHは共通で有効。初回だけ `sudo tailscale up` でログインする。
 
