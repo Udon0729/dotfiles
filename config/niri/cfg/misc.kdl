@@ -1,4 +1,0 @@
-debug {
-    // Required for notification actions and activation requests from Noctalia.
-    honor-xdg-activation-with-invalid-serial
-}

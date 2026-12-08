@@ -1,5 +1,0 @@
-hotkey-overlay {
-    // Keep the startup overlay enabled while learning Niri.
-}
-
-screenshot-path "~/Pictures/Screenshots/Niri %Y-%m-%d %H-%M-%S.png"

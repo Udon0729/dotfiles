@@ -11,6 +11,20 @@
 
   networking.hostName = "nixos";
 
+  # セッション: Plasma(SDDMの既定・退避先)と Hyprland。
+  # Hyprlandのシェルは capsule(Ukishima) を常用し、ilyamiro と Meridian も切り替えて使う。
+  my.sessions = {
+    plasma.enable = true;
+    hyprland = {
+      enable = true;
+      shells = {
+        capsule.enable = true;
+        ilyamiro.enable = true;
+        meridian.enable = true;
+      };
+    };
+  };
+
   # Renoir(APU)はVRAMが1GBしかなく、埋まるとDellの4K@120Hz出力の走査バッファがGTT(システムメモリ)に
   # 置かれ、表示がシステムメモリから直接読まれる(scatter-gather display)。読み出しが間に合わないと
   # 画面が一瞬暗転するので、走査バッファを常にVRAMに置かせる。

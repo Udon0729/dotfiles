@@ -1,6 +1,7 @@
-{ pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
-{
+# capsule プロファイルのロック画面 (~/.config/hypr/capsule/scripts/lock) 用。
+lib.mkIf config.my.sessions.hyprland.shells.capsule.enable {
   # ロック画面 qylock (~/.local/share/qylock-trial、Quickshellで動かす) のテーマが
   # import する QML モジュール。システムパッケージには入れず、固定パスだけを公開する。
   # qylock-trial/gc-qt5compat と gc-qtsvg がここを指す (deploy.sh が無ければ張る)。
