@@ -72,7 +72,7 @@ op_signin() {
   [ -t 0 ] || die "1Password sign-in needs a terminal"
   workdir
   export OP_CONFIG_DIR="$WORK/op"
-  mkdir -p "$OP_CONFIG_DIR"
+  mkdir -p -m 700 "$OP_CONFIG_DIR"; chmod 700 "$OP_CONFIG_DIR"
   echo "Sign in to 1Password (sign-in address, email, Secret Key, password):" >&2
   eval "$("$OP" account add --signin)" || die "1Password sign-in failed"
   "$OP" whoami >/dev/null 2>&1 || die "1Password sign-in failed"
