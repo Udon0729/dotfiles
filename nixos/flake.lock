@@ -80,7 +80,8 @@
         "nixos-orca": "nixos-orca",
         "nixpkgs": "nixpkgs",
         "sops-nix": "sops-nix",
-        "tailscalePkgs": "tailscalePkgs"
+        "tailscalePkgs": "tailscalePkgs",
+        "wayluse": "wayluse"
       }
     },
     "sops-nix": {
@@ -116,6 +117,26 @@
         "owner": "NixOS",
         "repo": "nixpkgs",
         "rev": "09a32ca73feeb148758995f6617770490bb7b48a",
+        "type": "github"
+      }
+    },
+    "wayluse": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796033308,
+        "narHash": "sha256-QmFx87+/b/wzAB4ieqndCISmIUFY/m2JePb6J3zD+Hk=",
+        "owner": "nakasyou",
+        "repo": "wayluse",
+        "rev": "450132930a14037d119d2a63d85f04c12442eedf",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nakasyou",
+        "repo": "wayluse",
         "type": "github"
       }
     }

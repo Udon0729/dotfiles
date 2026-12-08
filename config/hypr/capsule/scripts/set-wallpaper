@@ -5,7 +5,9 @@ root="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/capsule"
 wallpaper_dir="$HOME/Pictures/Wallpapers/SaneAspect-Reconstruction"
 default_wallpaper="$wallpaper_dir/01-utility-lines.jpg"
 statectl="$root/scripts/statectl"
-current_link="$root/current-wallpaper"
+# The link to the wallpaper in use is runtime state: it lives with the rest
+# of the state, not in the (tracked) configuration directory.
+current_link="${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-capsule/current-wallpaper"
 
 path="${1:-}"
 index="${2:-0}"
@@ -28,6 +30,7 @@ case "$path" in
     ;;
 esac
 
+mkdir -p "$(dirname "$current_link")"
 ln -sfn "$path" "$current_link"
 "$statectl" set-wallpaper-state "$path" "$index"
 

@@ -256,7 +256,216 @@ g1() {
   return $rc
 }
 
-for id in b1 b2 b3 b4 b5 b6 b7 c1 c2 c3 c4 c5 c6 d1 d2 d3 d4 d5 e1 f4 g1; do
+# --- H: commands that used to be installed by hand ---------------------------
+# Run as the user's login shell, with no desktop session.
+ushell() { asuser timeout "${T:-900}" bash -lc "$1" < /dev/null; }
+fetch() { curl -fsSL --retry 3 --connect-timeout 10 --max-time 60 "$1"; }
+# The command name the hook must refuse, kept out of this file's own text.
+BLOCKED=$(printf 'a%sy' g)
+
+h1() {
+  local out want
+  out=$(T=900 ushell 'claude --version' 2> "$R/h1.err") || { echo "claude --version failed: $(tail -3 "$R/h1.err")"; return 1; }
+  want=$(fetch https://downloads.claude.ai/claude-code-releases/latest) || { echo "could not read the published latest version"; return 1; }
+  [ "$out" = "$want (Claude Code)" ] && { echo "$out (the published latest)"; return 0; }
+  echo "claude --version printed '$out', the published latest is $want"
+  return 1
+}
+h2() {
+  local out want
+  out=$(T=900 ushell 'opencode --version' 2> "$R/h2.err") || { echo "opencode --version failed: $(tail -3 "$R/h2.err")"; return 1; }
+  want=$(fetch 'https://registry.npmjs.org/@opencode%2fcli-linux-x64/latest' |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])') || { echo "could not read the published latest version"; return 1; }
+  case "$out" in "$want" | "v$want" | "opencode v$want" | "opencode $want") echo "$out (the published latest)"; return 0 ;; esac
+  echo "opencode --version printed '$out', the published latest is $want"
+  return 1
+}
+h3() {
+  local out script
+  out=$(ushell 'codex --version' 2>&1) || { echo "codex --version failed: $out"; return 1; }
+  ushell 'codex-update --help' > /dev/null 2>&1 || { echo "codex-update --help failed"; return 1; }
+  script=$(ushell 'readlink -f "$(command -v codex-update)"')
+  if grep -nE '/etc/nixos|#nixos|munaoka' "$script"; then echo "codex-update names a fixed place or host"; return 1; fi
+  echo "$out; codex-update present and names no fixed place"
+}
+h4() {
+  local w c
+  w=$(T=1200 ushell 'wrangler --version' 2> "$R/h4-wrangler.err") || { echo "wrangler --version failed: $(tail -3 "$R/h4-wrangler.err")"; return 1; }
+  c=$(T=1200 ushell 'cf --version' 2> "$R/h4-cf.err") || { echo "cf --version failed: $(tail -3 "$R/h4-cf.err")"; return 1; }
+  echo "wrangler: $(echo "$w" | tail -1); cf: $(echo "$c" | tail -1)"
+}
+h5() {
+  local rc=0 out f cmd n code
+  out=$(ushell "block-antigravity-hook --check $BLOCKED; block-antigravity-hook --check ls" 2>&1 | tr '\n' ' ')
+  [ "$out" = "BLOCK ok " ] || { rc=1; echo "block-antigravity-hook --check printed '$out';"; }
+  for f in .claude/settings.json .codex/hooks.json; do
+    asuser test -r "$H/$f" || { rc=1; echo "no ~/$f;"; continue; }
+    n=0
+    while IFS= read -r cmd; do
+      n=$((n + 1))
+      # Run it the way the agent does: through sh, the tool call on stdin.
+      code=0
+      printf '{"tool_name":"Bash","tool_input":{"command":"%s ."}}' "$BLOCKED" |
+        asuser sh -c "$cmd" > /dev/null 2>&1 || code=$?
+      [ "$code" = 2 ] || { rc=1; echo "~/$f: the hook '$cmd' does not refuse the command for $U (exit $code);"; }
+      echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | asuser sh -c "$cmd" > /dev/null 2>&1 ||
+        { rc=1; echo "~/$f: the hook '$cmd' refuses ls;"; }
+    done < <(python3 "$S/guest/hook-commands.py" "$H/$f")
+    [ "$n" -gt 0 ] || { rc=1; echo "~/$f names no block-antigravity-hook;"; }
+  done
+  asuser grep -qE "pattern=\[\"$BLOCKED\"\].*forbidden" "$H/.codex/rules/default.rules" 2> /dev/null ||
+    { rc=1; echo "~/.codex/rules/default.rules does not forbid it;"; }
+  asuser grep -qE "\"$BLOCKED\*\"[[:space:]]*:[[:space:]]*\"deny\"" "$H/.config/opencode/opencode.jsonc" 2> /dev/null ||
+    { rc=1; echo "~/.config/opencode/opencode.jsonc does not deny it;"; }
+  [ "$rc" = 0 ] && echo "the hook works, and Claude Code, Codex and OpenCode all refuse the command"
+  return $rc
+}
+h6() {
+  ushell 'wayluse --help' > /dev/null 2>&1 || { echo "wayluse --help failed"; return 1; }
+  [ -e /etc/systemd/user/wayluse.service ] || { echo "no user unit wayluse.service"; return 1; }
+  [ -e /etc/systemd/user/graphical-session.target.wants/wayluse.service ] ||
+    { echo "wayluse.service is not started by graphical-session.target"; return 1; }
+  echo "wayluse runs; wayluse.service is wanted by graphical-session.target"
+}
+h7() {
+  local rc=0 d bin interp links
+  for d in claude-code-launcher opencode-launcher; do
+    bin=$(readlink -f "$H/.local/share/$d/current" 2> /dev/null)
+    [ -n "$bin" ] && [ -f "$bin" ] || { rc=1; echo "$d: nothing installed;"; continue; }
+    links=$(find "$H/.local/share/$d" -maxdepth 1 -type l -lname '/nix/store/*' | tr '\n' ' ')
+    [ -z "$links" ] || { rc=1; echo "$d: links into /nix/store: $links;"; }
+    interp=$(python3 "$S/guest/elf-interp.py" "$bin" 2>&1) || interp=""
+    [ -n "$interp" ] || { rc=1; echo "$d: no ELF interpreter found;"; continue; }
+    case "$interp" in /nix/store/*) rc=1; echo "$d: interpreter is $interp;" ;; *) echo "$d: interpreter $interp;" ;; esac
+    [ -e "$interp" ] || { rc=1; echo "$d: $interp does not exist;"; }
+  done
+  return $rc
+}
+h8() {
+  local rc=0 c n=0 missing=""
+  ushell 'compgen -c' 2> /dev/null | sort -u > "$R/commands.txt"
+  while IFS= read -r c; do
+    case "$c" in "" | "#"*) continue ;; esac
+    n=$((n + 1))
+    ushell "command -v $c" > /dev/null 2>&1 || { rc=1; missing="$missing $c"; }
+  done < "$S/guest/expected-commands.txt"
+  [ "$rc" = 0 ] && echo "all $n commands found ($(wc -l < "$R/commands.txt") commands in PATH)" || echo "not found:$missing"
+  return $rc
+}
+
+# --- I: gh stays signed in ---------------------------------------------------
+# The gh the configuration installed, never the install-time stand-in.
+i1() {
+  local want got cred gh
+  want=$(cat "$S/fixtures/gh-token")
+  gh=$(ushell 'command -v gh')
+  case "$gh" in /run/e2e/*) echo "gh resolves to the stand-in $gh"; return 1 ;; esac
+  got=$(ushell 'gh auth token' 2>&1) || { echo "gh auth token failed ($gh): $(echo "$got" | head -2)"; return 1; }
+  [ "$got" = "$want" ] || { echo "gh auth token printed something else than the dummy token"; return 1; }
+  cred=$(printf 'protocol=https\nhost=github.com\n\n' |
+    asuser env GIT_TERMINAL_PROMPT=0 timeout 60 bash -lc 'git credential fill' 2>&1 | sed -n 's/^password=//p')
+  [ "$cred" = "$want" ] || { echo "gh has the token, but git credential fill for github.com does not return it"; return 1; }
+  echo "gh auth token and git credential fill both return the dummy token ($gh)"
+}
+i2() {
+  local out rc=0 pid
+  python3 "$S/guest/fake-github.py" "$S/fixtures/gh-token" "$S/fixtures/tls/cert.pem" "$S/fixtures/tls/key.pem" \
+    18443 "$R/fake-github.log" &
+  pid=$!
+  sleep 2
+  out=$(asuser env HTTPS_PROXY=http://127.0.0.1:18443 SSL_CERT_FILE="$S/fixtures/tls/cert.pem" \
+    timeout 60 bash -lc 'gh auth status' 2>&1) || rc=$?
+  kill "$pid" 2> /dev/null
+  printf '%s\n' "$out" > "$R/gh-auth-status.log"
+  [ "$rc" = 0 ] && { echo "gh auth status: exit 0 against the stand-in API ($(echo "$out" | grep -m1 -i 'logged in' | sed 's/^[^A-Za-z]*//'))"; return 0; }
+  echo "gh auth status: exit $rc: $(echo "$out" | head -3)"
+  return 1
+}
+i3() {
+  local hits
+  hits=$( { LC_ALL=C grep -rIlF -f "$S/fixtures/gh-token" "$H" 2> /dev/null
+            LC_ALL=C grep -rIlF -f "$S/fixtures/gh-token" /nix/store 2> /dev/null; } | head -5)
+  [ -z "$hits" ] && { echo "the dummy token is in no file under the home or /nix/store"; return 0; }
+  echo "plaintext token in: $hits"
+  return 1
+}
+
+# --- J: Tailscale and the large assets ---------------------------------------
+j1() {
+  grep -qE '^up( |$)' "$R/tailscale-stub-calls.log" 2> /dev/null &&
+    { echo "the one command ran 'tailscale up' (stand-in)"; return 0; }
+  echo "the one command did not run 'tailscale up'"
+  return 1
+}
+j2() {
+  local rc=0 d out
+  while IFS= read -r d; do
+    asuser test -d "$H/$d" || { rc=1; echo "missing: ~/$d;"; }
+  done < "$S/fixtures/asset-dirs"
+  out=$(same_tree "$S/fixtures/assets" "$H") || rc=1
+  echo "$out"
+  return $rc
+}
+
+# --- K: the units the Meridian session starts --------------------------------
+k1() {
+  local rc=0 n=0 u f exe units
+  unit_file() { for d in "$H/.config/systemd/user" /etc/systemd/user; do [ -e "$d/$1" ] && { echo "$d/$1"; return 0; }; done; return 1; }
+  f=$(unit_file hyprland-meridian.target) || { echo "no hyprland-meridian.target"; return 1; }
+  units=$( { sed -n 's/^Wants=//p' "$f" | tr ' ' '\n'
+             grep -rhoE 'hyprland-meridian-[a-z0-9-]+\.service' "$S/repo/config/hypr/meridian/scripts"; } | sort -u)
+  for u in hyprland-meridian.target $units; do
+    n=$((n + 1))
+    f=$(unit_file "$u") || { rc=1; echo "missing: $u;"; continue; }
+    grep -q munaoka "$f" && { rc=1; echo "$u names munaoka;"; }
+    case "$u" in *.service) ;; *) continue ;; esac
+    exe=$(sed -n 's/^ExecStart=[-@+!]*//p' "$f" | head -1 | cut -d' ' -f1 | sed "s|%h|$H|g")
+    asuser test -x "$exe" || { rc=1; echo "$u: ExecStart '$exe' is not executable;"; }
+  done
+  [ "$rc" = 0 ] && echo "$n units present, every ExecStart executable"
+  return $rc
+}
+
+# --- L: nothing is left to do by hand ----------------------------------------
+# Runs before any H check starts one of these commands.
+l1() {
+  local rc=0 f
+  for f in .local/share/claude-code-launcher/current .local/share/opencode-launcher/current \
+    .local/share/npm-global/bin/wrangler .local/share/npm-global/bin/cf; do
+    asuser test -x "$H/$f" || { rc=1; echo "not installed by the one command: ~/$f;"; }
+  done
+  [ "$rc" = 0 ] && echo "claude, opencode, wrangler and cf were installed by the one command"
+  return $rc
+}
+l2() {
+  local dirty mine ref found=""
+  dirty=$(ushell "git -C '$E2E_REPO_IN_VM' status --porcelain -- nixos/hosts/$E2E_HOST" 2>&1)
+  [ -z "$dirty" ] || { echo "uncommitted under nixos/hosts/$E2E_HOST: $(echo "$dirty" | tr '\n' ' ')"; return 1; }
+  mine=$(ushell "git -C '$E2E_REPO_IN_VM' rev-parse HEAD:nixos/hosts/$E2E_HOST" 2> /dev/null) ||
+    { echo "nixos/hosts/$E2E_HOST is not in the working copy's HEAD"; return 1; }
+  for ref in $(ushell "git -C '$H/e2e-origin.git' for-each-ref --format='%(refname)' refs/heads"); do
+    [ "$(ushell "git -C '$H/e2e-origin.git' rev-parse '$ref:nixos/hosts/$E2E_HOST'" 2> /dev/null)" = "$mine" ] && found=$ref
+  done
+  [ -n "$found" ] && { echo "committed, and pushed to the origin as $found"; return 0; }
+  echo "nixos/hosts/$E2E_HOST is committed but in no branch of the origin"
+  return 1
+}
+l4() {
+  local link="$H/.local/state/hyprland-capsule/current-wallpaper" want how="made when the session started" target
+  want=$(sed "s|@HOME@|$H|" "$S/repo/state/hyprland-capsule/wallpaper")
+  if [ ! -L "$link" ]; then
+    how="made by set-wallpaper --restore, run by this check"
+    ushell "'$H/.config/hypr/capsule/scripts/set-wallpaper' --restore" > "$R/l4.log" 2>&1 ||
+      { echo "set-wallpaper --restore failed: $(tail -2 "$R/l4.log")"; return 1; }
+  fi
+  target=$(readlink "$link" 2> /dev/null) || { echo "no ~/.local/state/hyprland-capsule/current-wallpaper"; return 1; }
+  asuser test -f "$target" || { echo "current-wallpaper points to $target, which does not exist"; return 1; }
+  [ "$target" = "$want" ] || { echo "current-wallpaper points to $target, the initial state says $want"; return 1; }
+  echo "current-wallpaper -> ${target#"$H"/} ($how)"
+}
+
+for id in b1 b2 b3 b4 b5 b6 b7 c1 c2 c3 c4 c5 c6 d1 d2 d3 d4 d5 e1 f4 g1 l1 \
+  h1 h2 h3 h4 h5 h6 h7 h8 i1 i2 i3 j1 j2 k1 l2 l4; do
   check "${id^^}" "$id"
 done
 ! grep -q $'\tFAIL\t' "$OUT"

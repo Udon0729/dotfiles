@@ -2,6 +2,128 @@
 
 基準は [CRITERIA.md](CRITERIA.md)。実行は `tests/e2e/run.sh`。
 
+## 手で入れていたツール、gh、Tailscale と資産、Meridian、install.sh だけで済ませる (コミット 7d7e8ca)
+
+基準 H〜M を足した回 (CRITERIA.md)。基準はどれも実装より先にコミットした
+(18bb54c、4ff4525、4bddcc0)。3 つの VM はどれもリポジトリに登録していない
+ユーザー名・ホスト名。1 コマンドは 17〜19 分で終了コード 0。46 項目すべて合格。
+
+| ID | tester@e2evm | hanako@kiri-02 (先に置いたファイルあり) | taro@momiji (流れ upgrade) | 基準 H〜J を足した時点 (18bb54c、実装は main のまま) |
+|---|---|---|---|---|
+| A1 | PASS | PASS | PASS | PASS |
+| A2 | PASS | PASS | PASS | PASS |
+| B1 | PASS | PASS | PASS | PASS |
+| B2 | PASS | PASS | PASS | PASS |
+| B3 | PASS | PASS | PASS | PASS |
+| B4 | PASS | PASS | PASS | PASS |
+| B5 | PASS | PASS | PASS | PASS |
+| B6 | PASS | PASS | PASS | PASS |
+| B7 | PASS | PASS | PASS | PASS |
+| C1 | PASS | PASS | PASS | FAIL |
+| C2 | PASS | PASS | PASS | PASS |
+| C3 | PASS | PASS | PASS | PASS |
+| C4 | PASS | PASS | PASS | PASS |
+| C5 | PASS | PASS | PASS | PASS |
+| C6 | PASS | PASS | PASS | PASS |
+| D1 | PASS | PASS | PASS | PASS |
+| D2 | PASS | PASS | PASS | PASS |
+| D3 | PASS | PASS | PASS | PASS |
+| D4 | PASS | PASS | PASS | PASS |
+| D5 | PASS | PASS | PASS | PASS |
+| E1 | PASS | PASS | PASS | FAIL |
+| F1 | PASS | PASS | PASS | FAIL |
+| F2 | PASS | PASS | PASS | PASS |
+| F3 | PASS | PASS | PASS | FAIL |
+| F4 | PASS | PASS | PASS | PASS |
+| G1 | PASS | PASS | PASS | PASS |
+| H1 | PASS | PASS | PASS | FAIL |
+| H2 | PASS | PASS | PASS | FAIL |
+| H3 | PASS | PASS | PASS | FAIL |
+| H4 | PASS | PASS | PASS | FAIL |
+| H5 | PASS | PASS | PASS | FAIL |
+| H6 | PASS | PASS | PASS | FAIL |
+| H7 | PASS | PASS | PASS | FAIL |
+| H8 | PASS | PASS | PASS | FAIL |
+| I1 | PASS | PASS | PASS | FAIL |
+| I2 | PASS | PASS | PASS | FAIL |
+| I3 | PASS | PASS | PASS | PASS |
+| J1 | PASS | PASS | PASS | FAIL |
+| J2 | PASS | PASS | PASS | FAIL |
+| J3 | PASS | PASS | PASS | FAIL |
+| K1 | PASS | PASS | PASS | (基準がまだ無い) |
+| L1 | PASS | PASS | PASS | (基準がまだ無い) |
+| L2 | PASS | PASS | PASS | (基準がまだ無い) |
+| L3 | PASS | PASS | PASS | (基準がまだ無い) |
+| L4 | PASS | PASS | PASS | (基準がまだ無い) |
+| M1 | PASS | PASS | PASS | (基準がまだ無い) |
+
+右端の列は、基準 H〜J を足しただけ (実装は当時の main、ad8c499) のコミットでの
+結果で、足した基準が実装の前は通らなかったことの記録。C1・E1・F3 は当時の main
+自体の不合格で (下の「見つかったこと」)、この回で直した。
+
+確かめた中身 (tester@e2evm の値):
+
+- H1 `claude --version` → 2.1.339、H2 `opencode --version` → 2.4.6。どちらも VM が
+  配布元から取得し、その時点で配布元が latest としていた版と一致
+- H3 codex-cli 0.171.0、H4 wrangler 4.171.1 / cf 1.0.0-rc.9 (npm から VM が取得)
+- I1・I2 再起動後、構成が入れた本物の gh で `gh auth token`、`git credential fill`、
+  `gh auth status` (終了コード 0)
+- L2 ホスト定義はコミットされ、取得元の main に push されていた
+- M1 `f99f22d` で 1 回目 → 再起動 → 当時の `set-wallpaper --restore` (一度ログイン
+  した状態) → ホスト定義は未コミット、`current-wallpaper` は書き換わった状態で
+  `git pull` → `./install.sh` が終了コード 0
+
+テストでの置き換え (本物を使えないもの):
+
+- `gh auth login && gh repo clone` → ハーネスが用意した写しを VM の中の bare
+  リポジトリに置き、そこからの `git clone` (push の先もそこ)
+- 1 コマンドの実行中の gh → 「サインイン済み」と答えるだけの代役。再起動後の
+  検査は本物の gh
+- GitHub の API (I2 の `gh auth status` だけ) → ダミーのトークンにだけ 200 を
+  返す代役
+- `tailscale` (1 コマンドの実行中) → 呼ばれたことを記録する代役
+- 大きなファイルの取得元 → ダミーのファイルを置いたディレクトリ
+  (`DOTFILES_ASSET_SOURCE`)
+- 1Password の `op`、`secrets.yaml`、sudo のパスワード → 前回と同じ。`upgrade` の
+  2 回目だけ、ダミーのパスワードを本物の sudo に入力する代役
+
+VM の外で、本物で確かめたこと (今の機体の上、一時ディレクトリの中だけ。機体の
+設定は変えていない):
+
+- gh のラッパー: 空の設定、セッションバスなし、`/run/secrets/github_token` の
+  本物のトークンだけで `gh auth status` が終了コード 0 (`Logged in … (GH_TOKEN)`)、
+  `git credential fill` もトークンを返す
+- 原因の再現: 本物の gh、本物の gnome-keyring、本物の GitHub。鍵束のある
+  セッションで `gh auth login` するとログイン元は `keyring` になり、`hosts.yml` に
+  トークンは書かれない。その鍵束を持たない別のセッションでは `gh auth status` が
+  `The token in default is invalid` で終了コード 1
+
+このテストが確かめていないこと:
+
+- 本物の tailnet へのログイン (`tailscale up`) と、tailnet 上の機体を探して
+  そこから取得する経路。探索の部分は代役の `tailscale` と `ssh` を使った手元の
+  実行でしか確かめていない
+- 本物の GitHub への push (ホスト定義)。確かめたのは VM の中の bare リポジトリ
+  への push と、受け付けられないときに `host/<ホスト名>` へ切り替わること (後者は
+  手元の一時リポジトリで)
+- オーナーの新しい機体で、gh のトークンが実際にどの鍵束に入っていたか
+- Wayluse のデーモン、Meridian のユニットを実際のセッションで起動すること
+  (確かめたのは、ユニットがあり、実行ファイルが存在すること)
+- qylock のテーマを上流から取得する経路 (取得元に届かないとき。以前からの動作)
+- Claude Code、Codex、wrangler へのログイン (機体間でコピーできない)
+
+### 途中の実行で見つかったこと
+
+| 実行 | 結果 | 見つかったこと | 対処 |
+|---|---|---|---|
+| 基準だけのコミット (18bb54c) | 23/40 | C1・E1: リモートデスクトップ (自動ログイン) が既定になって VM でもセッションが起動し、追跡しているリンク `config/hypr/capsule/current-wallpaper` を書き換えた | セッションはリンクを `~/.local/state/hyprland-<シェル>/` に置く。追跡しているファイルは消さない (消すと、書き換え済みの機体で `git pull` が止まる) |
+| | | F3: README に `hosts/nixos/homeserver.nix` | 書き方を直した |
+| | | 再起動後の検査の後半で 9p の読み出しが `メモリを確保できません` | 9p のメッセージの大きさを 1 MiB から 256 KiB に (ハーネス) |
+| | | gh: install.sh が切替後に PATH の先頭を差し替えるので、代役ではなく本物の gh が使われ、ダミーのトークンでの登録が失敗した。狙った分岐は VM では通っていない | 原因は VM の外で本物を使って再現した (上)。install.sh は PATH の後ろに足す形に |
+| tester@e2evm (6382e30) | 35/41 | H2・H7: opencode が起動時にコアダンプ。patchelf で rpath も足すと、パスの長さによって壊れる (長さを変えた 16 通りで確認。ローダーだけの書き換えは全部動く)。今の機体の `opencode-update` も同じ作りだった | ローダーだけを書き換える |
+| taro@momiji `upgrade` 1 回目 | 中断 | 古い main のビルド中に Spotify の配布サーバーが 504 | 変更なし (外部の一時的な失敗)。取り直した |
+| taro@momiji `upgrade` 2 回目 | 中断 | 引き継いだ機体には sshd が無く、ハーネスが 2 回目のコマンドを送れなかった | 機体を再起動し、機体自身に実行させる (`guest/step.sh`) |
+
 ## 移行後 (コミット 8c4ab11)
 
 どちらもリポジトリに登録していないユーザー名・ホスト名の空の VM。1 コマンドは

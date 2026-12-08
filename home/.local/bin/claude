@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+base="$HOME/.local/share/claude-code-launcher"
+# All update work finishes before Claude starts. No daemon or timer is used.
+export DISABLE_AUTOUPDATER=1
+export DISABLE_UPDATES=1
+if [[ "${CLAUDE_CODE_SKIP_UPDATE:-0}" != 1 ]]; then
+    if ! timeout 240 "$HOME/.local/bin/claude-code-update"; then
+        echo 'Claude Code の更新に失敗しました。導入済みの版で起動します。' >&2
+    fi
+fi
+if [[ ! -x "$base/current" ]]; then
+    echo 'Claude Code がありません。claude-code-update を実行してください。' >&2
+    exit 1
+fi
+exec "$base/current" "$@"

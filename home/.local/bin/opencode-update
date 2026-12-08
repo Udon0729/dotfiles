@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Install the official stable CLI, adapting its ELF loader to NixOS.
+#
+# The tools it uses and the glibc the binary needs come from the NixOS
+# configuration at a path that never changes (nixos/modules/agent-tools.nix).
+set -euo pipefail
+umask 077
+runtime="${AGENT_LAUNCHERS:-/etc/agent-launchers}"
+[[ -x "$runtime/bin/patchelf" && -e "$runtime/glibc/lib/ld-linux-x86-64.so.2" ]] || {
+    echo "opencode-update: $runtime がありません (NixOS の構成 agent-tools.nix が用意します)" >&2
+    exit 1
+}
+PATH="$runtime/bin:$PATH"
+base="$HOME/.local/share/opencode-launcher"
+mkdir -p "$base/versions"
+exec 9>"$base/update.lock"
+if [[ -x "$base/current" ]]; then
+    flock -n 9 || exit 0
+else
+    # Nothing is installed yet: wait for the invocation that is installing it.
+    flock 9
+fi
+work=$(mktemp -d "$base/.update.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+curl -fsSL --connect-timeout 3 --max-time 8 \
+    'https://registry.npmjs.org/@opencode%2fcli-linux-x64/latest' -o "$work/metadata.json"
+version=$(python3 - "$work/metadata.json" <<'PY'
+import json, re, sys
+metadata = json.load(open(sys.argv[1]))
+version = metadata['version']
+assert re.fullmatch(r'\d+\.\d+\.\d+', version), 'Invalid stable version'
+assert metadata['name'] == '@opencode/cli-linux-x64'
+assert metadata['dist']['tarball'] == f'https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-{version}.tgz'
+print(version)
+PY
+)
+if [[ -x "$base/current" && "$(readlink "$base/current")" == "versions/$version/opencode" ]]; then
+    exit 0
+fi
+echo "OpenCode $version を導入しています…" >&2
+curl -fsSL --connect-timeout 5 --max-time 180 \
+    "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-$version.tgz" -o "$work/package.tgz"
+python3 - "$work" <<'PY'
+import base64, hashlib, hmac, json, pathlib, shutil, sys, tarfile
+work = pathlib.Path(sys.argv[1])
+metadata = json.loads((work / 'metadata.json').read_text())
+with (work / 'package.tgz').open('rb') as archive:
+    digest = hashlib.file_digest(archive, 'sha512').digest()
+actual = 'sha512-' + base64.b64encode(digest).decode()
+assert hmac.compare_digest(actual, metadata['dist']['integrity']), 'Package checksum mismatch'
+with tarfile.open(work / 'package.tgz') as archive:
+    member = archive.getmember('package/bin/opencode')
+    assert member.isfile(), 'Expected a regular executable file'
+    with archive.extractfile(member) as source, (work / 'opencode').open('wb') as target:
+        shutil.copyfileobj(source, target)
+PY
+# The loader is named by its fixed path, not by a /nix/store path, so the
+# binary keeps working after the system is updated. Only the loader is
+# changed: it finds libc and the rest next to itself. (Adding a library
+# path as well moves parts of the file, and the result crashes at startup
+# for some path lengths.)
+patchelf --set-interpreter "$runtime/glibc/lib/ld-linux-x86-64.so.2" "$work/opencode"
+chmod 700 "$work/opencode"
+actual=$(OPENCODE_DISABLE_AUTOUPDATE=true timeout 15 "$work/opencode" --version)
+[[ "$actual" == "opencode v$version" ]] || { echo 'OpenCode version check failed' >&2; exit 1; }
+# Publish atomically, keeping the executable used by existing sessions intact.
+if [[ ! -x "$base/versions/$version/opencode" ]]; then
+    mkdir -p "$base/versions/$version"
+    mv "$work/opencode" "$base/versions/$version/opencode"
+fi
+if [[ -L "$base/current" ]]; then
+    ln -s "$(readlink "$base/current")" "$work/previous"
+    mv -Tf "$work/previous" "$base/previous"
+fi
+ln -s "versions/$version/opencode" "$work/current"
+mv -Tf "$work/current" "$base/current"
+echo "$actual を導入しました。" >&2

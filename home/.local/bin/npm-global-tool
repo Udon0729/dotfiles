@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Command-line tools that are distributed as npm packages (wrangler, cf).
+#
+# This script is linked under each command's name (wrangler -> npm-global-tool).
+# The first time a command is run its package is installed, at the latest
+# published version, into a prefix of its own in the home directory; after
+# that the command starts directly.
+#
+#   npm-global-tool install   # install the packages that are not there yet (install.sh)
+#   npm-global-tool update    # bring every installed package to the latest
+set -euo pipefail
+prefix="${XDG_DATA_HOME:-$HOME/.local/share}/npm-global"
+
+# command -> the npm package that provides it
+package_of() {
+    case "$1" in
+        wrangler | wrangler2 | cf-wrangler) echo wrangler ;;
+        cf | cloudflare) echo cf ;;
+        *) return 1 ;;
+    esac
+}
+
+install() { # <package>...
+    mkdir -p "$prefix"
+    exec 9>"$prefix/install.lock"
+    flock 9
+    npm install --global --prefix "$prefix" --no-fund --no-audit --loglevel=error "$@" >&2
+    exec 9>&-
+}
+
+name=$(basename "$0")
+if [[ "$name" == npm-global-tool ]]; then
+    case "${1:-}" in
+        install)
+            missing=()
+            for command in wrangler cf; do
+                [[ -x "$prefix/bin/$command" ]] || missing+=("$(package_of "$command")@latest")
+            done
+            [[ ${#missing[@]} -eq 0 ]] || install "${missing[@]}"
+            ;;
+        update)
+            mapfile -t installed < <(cd "$prefix/lib/node_modules" 2>/dev/null && ls -d -- * @*/* 2>/dev/null | grep -v '^@[^/]*$')
+            [[ ${#installed[@]} -gt 0 ]] || { echo "何も導入されていません。" >&2; exit 0; }
+            install "${installed[@]/%/@latest}"
+            ;;
+        *) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2 ;;
+    esac
+    exit 0
+fi
+
+package=$(package_of "$name") || { echo "npm-global-tool: '$name' がどのパッケージのコマンドか分かりません" >&2; exit 2; }
+if [[ ! -x "$prefix/bin/$name" ]]; then
+    echo "$package を導入しています (npm)…" >&2
+    install "$package@latest"
+fi
+exec "$prefix/bin/$name" "$@"

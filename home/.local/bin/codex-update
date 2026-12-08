@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Bring Codex to the latest nixpkgs version without updating the rest of the
+# system: Codex comes from its own flake input (codexPkgs), and only that
+# input's lock is updated before the system is rebuilt.
+#
+# The flake is the one this script lives in (the working copy the home
+# directory is linked to), and the host is this machine's name.
+set -Eeuo pipefail
+
+repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && pwd -P)"
+flake_dir="$repo/nixos"
+flake_ref="$flake_dir#$(hostname)"
+codex_input=codexPkgs
+
+usage() {
+  printf '%s\n' \
+    'Usage: codex-update [check|test|switch] [nixos-rebuild options...]' \
+    '' \
+    '  check   Update only codexPkgs and run a dry-build.' \
+    '  test    Update, dry-build, and activate the new generation temporarily.' \
+    '  switch  Update, dry-build, test, and make it the boot default (default).'
+}
+
+mode=${1:-switch}
+if (($# > 0)); then
+  shift
+fi
+
+case "$mode" in
+  check|dry-build)
+    action=check
+    ;;
+  test)
+    action=test
+    ;;
+  switch)
+    action=switch
+    ;;
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+  *)
+    printf 'Unknown mode: %s\n\n' "$mode" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
+if [[ ! -r "$flake_dir/flake.nix" ]]; then
+  printf 'Cannot read %s/flake.nix\n' "$flake_dir" >&2
+  exit 1
+fi
+
+version() {
+  codex --version 2>/dev/null || printf '%s\n' 'codex version unavailable'
+}
+
+printf 'Current Codex: '
+version
+printf 'Updating only flake input: %s (%s/flake.lock)\n' "$codex_input" "$flake_dir"
+nix --extra-experimental-features 'nix-command flakes' flake update "$codex_input" --flake "$flake_dir"
+
+printf '%s\n' 'Running NixOS dry-build...'
+nixos-rebuild dry-build --flake "$flake_ref" "$@"
+
+if [[ "$action" == test || "$action" == switch ]]; then
+  printf '%s\n' 'Activating a temporary test generation...'
+  nixos-rebuild test --flake "$flake_ref" --sudo "$@"
+fi
+
+if [[ "$action" == switch ]]; then
+  printf '%s\n' 'Switching to the tested generation...'
+  nixos-rebuild switch --flake "$flake_ref" --sudo "$@"
+fi
+
+printf 'Codex after update: '
+version
+printf 'The new lock is in %s/flake.lock: commit it to keep this version.\n' "$flake_dir"

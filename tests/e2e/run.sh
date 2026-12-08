@@ -45,7 +45,8 @@ done
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "e2e: $*" >&2; exit 1; }
 
-IDS=(A1 A2 B1 B2 B3 B4 B5 B6 B7 C1 C2 C3 C4 C5 C6 D1 D2 D3 D4 D5 E1 F1 F2 F3 F4 G1)
+IDS=(A1 A2 B1 B2 B3 B4 B5 B6 B7 C1 C2 C3 C4 C5 C6 D1 D2 D3 D4 D5 E1 F1 F2 F3 F4 G1
+  H1 H2 H3 H4 H5 H6 H7 H8 I1 I2 I3 J1 J2 J3 K1 L1 L2 L3 L4 M1)
 SHARE="$WORK/share"
 RESULTS="$SHARE/results"
 SSH_PORT="${E2E_SSH_PORT:-2242}"
@@ -98,7 +99,7 @@ say "preparing $REV ($(git -C "$REPO" rev-parse --short "$REV")) and dummy secre
 rm -rf "$SHARE" "$WORK/src" "$WORK/disk.qcow2" "$WORK/vars.fd" "$WORK/secret-input"
 mkdir -p "$RESULTS" "$SHARE/repo" "$SHARE/guest" "$SHARE/fixtures/secrets" "$WORK/src"
 git -C "$REPO" archive "$REV" | tar -x -C "$SHARE/repo"
-cp "$HERE"/guest/* "$SHARE/guest/"
+cp "$HERE"/guest/* "$HERE/expected-commands.txt" "$SHARE/guest/"
 
 # A working copy, as the owner would have it: the flow adds the new host to
 # it the way the README says.
@@ -116,6 +117,28 @@ printf 'dummy.invalid %s\n' "$(cut -d' ' -f1,2 "$FX/.ssh/id_ed25519.pub")" > "$F
 printf 'OPENWEATHER_KEY=%s-weather\n' "$marker" > "$FX/.config/hypr/scripts/quickshell/calendar/.env"
 # Line 2 of an OpenSSH key is the same in every key; line 3 is not.
 { echo "$marker"; sed -n 3p "$FX/.ssh/id_ed25519"; } > "$SHARE/fixtures/markers"
+# The dummy GitHub token, new on every run so that no copy of it can already
+# be in the repository or the store (criteria I1-I3).
+printf 'gho_e2e%s\n' "$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')" > "$SHARE/fixtures/gh-token"
+# A certificate for the stand-in GitHub API of criterion I2.
+mkdir -p "$SHARE/fixtures/tls"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=api.github.com \
+  -addext 'subjectAltName=DNS:api.github.com' \
+  -keyout "$SHARE/fixtures/tls/key.pem" -out "$SHARE/fixtures/tls/cert.pem" 2> /dev/null ||
+  die "could not make the certificate for the stand-in GitHub API"
+chmod 644 "$SHARE/fixtures/tls/key.pem"
+# Dummy large assets: a few files in each directory targets.sh lists (J2).
+( source "$SHARE/repo/targets.sh"; printf '%s\n' "${ASSET_DIRS[@]}" ) > "$SHARE/fixtures/asset-dirs"
+while IFS= read -r d; do
+  mkdir -p "$SHARE/fixtures/assets/$d/nested"
+  head -c 300000 /dev/urandom > "$SHARE/fixtures/assets/$d/e2e-asset.bin"
+  echo "$marker asset in $d" > "$SHARE/fixtures/assets/$d/nested/e2e-asset.txt"
+done < "$SHARE/fixtures/asset-dirs"
+# The wallpaper the first session restores (state/hyprland-capsule/wallpaper)
+# has to be among the fetched assets (L4).
+first_wallpaper="$(sed 's|^@HOME@/||' "$SHARE/repo/state/hyprland-capsule/wallpaper")"
+mkdir -p "$SHARE/fixtures/assets/$(dirname "$first_wallpaper")"
+head -c 20000 /dev/urandom > "$SHARE/fixtures/assets/$first_wallpaper"
 
 
 # --- VM ----------------------------------------------------------------------
@@ -183,12 +206,57 @@ vm_command() { # <user> <command>
   return "$(cat "$RESULTS/command.exit")"
 }
 
+write_env() {
+  cat > "$SHARE/env" <<ENV
+E2E_HOST=$(printf %q "$E2E_HOST")
+E2E_USER=$(printf %q "$E2E_USER")
+E2E_REPO_IN_VM=$(printf %q "$E2E_REPO_IN_VM")
+E2E_UPDATE_CMD=$(printf %q "$E2E_UPDATE_CMD")
+E2E_KEY_FILES=$(printf %q "$E2E_KEY_FILES")
+ENV
+}
+# Boot the machine and have it run a script from guest/ as root. The unit
+# reaches the booted system as systemd credentials in the SMBIOS tables, so
+# the configuration under test is not modified for it.
+vm_boot_script() { # <script in guest/>
+  local unit dropin
+  unit='[Unit]
+Description=Handover test: '"$1"'
+[Service]
+Type=simple
+ExecStart=/run/current-system/sw/bin/bash -c "PATH=/run/current-system/sw/bin; modprobe 9pnet_virtio; mkdir -p /run/e2e; mountpoint -q /run/e2e || mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 e2e /run/e2e; exec bash /run/e2e/guest/'"$1"'"
+'
+  dropin='[Unit]
+Wants=e2e-check.service
+'
+  vm_start \
+    -smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.e2e-check.service=$(printf %s "$unit" | base64 -w0)" \
+    -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target=$(printf %s "$dropin" | base64 -w0)"
+}
+# Run a command as the user on a machine that was already handed over: it
+# has no sshd any more, so the machine is restarted and runs the command
+# itself (guest/step.sh), then powers off.
+vm_boot_command() { # <command>
+  local deadline
+  vm_stop
+  write_env
+  printf '%s\n' "$1" > "$SHARE/guest/command.sh"
+  rm -f "$RESULTS/command.exit" "$RESULTS/command.out" "$RESULTS/step.done"
+  vm_boot_script step.sh
+  deadline=$(($(date +%s) + COMMAND_TIMEOUT + 600))
+  while [ ! -e "$RESULTS/step.done" ] && vm_running && [ "$(date +%s)" -lt "$deadline" ]; do sleep 10; done
+  vm_stop
+  cat "$RESULTS/command.out" 2> /dev/null
+  [ -e "$RESULTS/command.exit" ] || { echo "the machine did not finish the command (see step.log, serial.log)"; return 124; }
+  return "$(cat "$RESULTS/command.exit")"
+}
+
 say "booting the empty machine"
 qemu-img create -q -f qcow2 -b "$IMAGE" -F qcow2 "$WORK/disk.qcow2" "$DISK_SIZE"
 install -m 644 "$OVMF/OVMF_VARS.fd" "$WORK/vars.fd"
 vm_start
 vm_wait_ssh
-vssh root 'mkdir -p /run/e2e && mount -t 9p -o trans=virtio,version=9p2000.L,msize=1048576 e2e /run/e2e'
+vssh root 'mkdir -p /run/e2e && mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 e2e /run/e2e'
 
 say "flow '$FLOW': the one command"
 flow_prepare
@@ -209,6 +277,14 @@ if [ "$rc" = 0 ] && [ "$elapsed" -le "$COMMAND_TIMEOUT" ]; then
 else
   record A2 FAIL "exit code $rc after $((elapsed / 60)) min: $(grep -v '^[[:space:]]*$' "$RESULTS/command.log" | tail -4 | tr '\n\t' '  ' | cut -c1-500)"
 fi
+if [ -s "$RESULTS/m1.tsv" ]; then cat "$RESULTS/m1.tsv" >> "$RESULTS/harness.tsv"
+else record M1 PASS "not exercised in this run (flow '$FLOW' installs once)"; fi
+# (command.out is the last command run on the machine)
+if grep -qE 'Still by hand|Not finished' "$RESULTS/command.out"; then
+  record L3 FAIL "the command's output lists work left to do: $(grep -A4 -E 'Still by hand|Not finished' "$RESULTS/command.out" | tr '\n\t' '  ' | cut -c1-300)"
+else
+  record L3 PASS "the command's output lists nothing left to do by hand"
+fi
 if [ -s "$RESULTS/interactive.log" ]; then
   record A1 FAIL "$(tr '\n\t' '; ' < "$RESULTS/interactive.log" | cut -c1-500)"
 else
@@ -217,28 +293,8 @@ fi
 
 say "restarting the machine for the checks"
 vm_stop
-cat > "$SHARE/env" <<ENV
-E2E_HOST=$(printf %q "$E2E_HOST")
-E2E_USER=$(printf %q "$E2E_USER")
-E2E_REPO_IN_VM=$(printf %q "$E2E_REPO_IN_VM")
-E2E_UPDATE_CMD=$(printf %q "$E2E_UPDATE_CMD")
-E2E_KEY_FILES=$(printf %q "$E2E_KEY_FILES")
-ENV
-# The check unit reaches the booted system as systemd credentials in the
-# SMBIOS tables, so the configuration under test is not modified for it.
-unit='[Unit]
-Description=Handover test: post-boot checks
-[Service]
-Type=simple
-ExecStart=/run/current-system/sw/bin/bash -c "PATH=/run/current-system/sw/bin; modprobe 9pnet_virtio; mkdir -p /run/e2e; mountpoint -q /run/e2e || mount -t 9p -o trans=virtio,version=9p2000.L,msize=1048576 e2e /run/e2e; exec bash /run/e2e/guest/postboot.sh"
-'
-dropin='[Unit]
-Wants=e2e-check.service
-'
-vm_start \
-  -smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.e2e-check.service=$(printf %s "$unit" | base64 -w0)" \
-  -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target=$(printf %s "$dropin" | base64 -w0)"
-
+write_env
+vm_boot_script postboot.sh
 deadline=$(($(date +%s) + ${E2E_CHECK_TIMEOUT:-7200}))
 while [ ! -e "$RESULTS/done" ] && vm_running && [ "$(date +%s)" -lt "$deadline" ]; do sleep 10; done
 if [ ! -e "$RESULTS/done" ]; then
@@ -260,6 +316,21 @@ if [ -z "$hits" ]; then record F3 PASS "nothing assumes the host name nixos"
 else
   printf '%s\n' "$hits" > "$RESULTS/f3-hits.txt"
   record F3 FAIL "$(printf '%s\n' "$hits" | wc -l) lines assume host 'nixos' (first: $(printf '%s\n' "$hits" | head -3 | cut -c1-120 | tr '\n\t' '; '))"
+fi
+
+# --- the asset source is not written into the shared part (J3) ---------------
+defs=$(git -C "$WORK/src" grep -nE '^[[:space:]]*(export[[:space:]]+)?ASSET_(SOURCE|HOST)=' -- . ':!tests' |
+  cut -d: -f1 | sort -u | tr '\n' ' ' || true)
+src_default=$(cd "$WORK/src" && env -u DOTFILES_ASSET_SOURCE -u ASSET_SOURCE \
+  bash -c 'source ./targets.sh; printf %s "${ASSET_SOURCE-<unset>}"' 2> /dev/null || true)
+if [ "$defs" != "targets.sh " ]; then
+  record J3 FAIL "the asset source must be set in targets.sh and nowhere else; it is assigned in: ${defs:-no file}"
+elif [ -n "$src_default" ]; then
+  record J3 FAIL "targets.sh names a machine as the asset source: '$src_default'"
+elif ! grep -q tailscale "$WORK/src/fetch-assets.sh"; then
+  record J3 FAIL "with no source set, fetch-assets.sh does not look for one on the tailnet"
+else
+  record J3 PASS "one setting in targets.sh, empty by default: the tailnet is searched"
 fi
 
 # --- report ------------------------------------------------------------------

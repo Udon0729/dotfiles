@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# One-shot updater for the official Anthropic binary on NixOS: fetch the
+# published latest, verify its checksum, and make it runnable here.
+#
+# The tools it uses and the musl loader the binary needs come from the NixOS
+# configuration at a path that never changes (nixos/modules/agent-tools.nix).
+set -euo pipefail
+umask 077
+runtime="${AGENT_LAUNCHERS:-/etc/agent-launchers}"
+[[ -x "$runtime/bin/patchelf" && -e "$runtime/musl/lib/ld-musl-x86_64.so.1" ]] || {
+    echo "claude-code-update: $runtime がありません (NixOS の構成 agent-tools.nix が用意します)" >&2
+    exit 1
+}
+PATH="$runtime/bin:$PATH"
+base="$HOME/.local/share/claude-code-launcher"
+url=https://downloads.claude.ai/claude-code-releases
+mkdir -p "$base/versions"
+exec 9>"$base/update.lock"
+if [[ -x "$base/current" ]]; then
+    # Another invocation can keep using the installed version during an update.
+    flock -n 9 || exit 0
+else
+    # Nothing is installed yet: wait for the invocation that is installing it.
+    flock 9
+fi
+work=$(mktemp -d "$base/.update.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+curl -fsSL --connect-timeout 3 --max-time 5 "$url/latest" -o "$work/latest"
+version=$(cat "$work/latest")
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid Claude Code version' >&2; exit 1; }
+if [[ -L "$base/current" && "$(readlink "$base/current")" == "versions/$version/claude" ]]; then
+    exit 0
+fi
+echo "Claude Code $version を導入しています…" >&2
+curl -fsSL --connect-timeout 5 --max-time 15 "$url/$version/manifest.json" -o "$work/manifest.json"
+checksum=$(jq -er '.platforms["linux-x64-musl"].checksum' "$work/manifest.json")
+[[ "$checksum" =~ ^[a-f0-9]{64}$ ]] || exit 1
+curl -fsSL --connect-timeout 5 --max-time 180 "$url/$version/linux-x64-musl/claude" -o "$work/claude"
+printf '%s  %s\n' "$checksum" "$work/claude" | sha256sum --check --status
+# Patch only after verifying the original download. The loader is named by
+# its fixed path, not by a /nix/store path, so the binary keeps working
+# after the system is updated and old store paths are collected.
+patchelf --set-interpreter "$runtime/musl/lib/ld-musl-x86_64.so.1" "$work/claude"
+chmod 700 "$work/claude"
+actual=$(DISABLE_UPDATES=1 DISABLE_AUTOUPDATER=1 timeout 15 "$work/claude" --version)
+[[ "$actual" == "$version (Claude Code)" ]] || { echo 'Claude Code version check failed' >&2; exit 1; }
+# Never overwrite a binary that an existing session may still be using.
+if [[ ! -e "$base/versions/$version/claude" ]]; then
+    mkdir -p "$base/versions/$version"
+    mv "$work/claude" "$base/versions/$version/claude"
+fi
+if [[ -L "$base/current" ]]; then
+    ln -s "$(readlink "$base/current")" "$work/previous"
+    mv -Tf "$work/previous" "$base/previous"
+fi
+ln -s "versions/$version/claude" "$work/current"
+mv -Tf "$work/current" "$base/current"
+echo "$actual を導入しました。" >&2

@@ -14,6 +14,9 @@
 #   share/<名前>/            -> ~/.local/share/<名前>
 #   share/{icons,quickshell,themes}/<名前>/ -> ~/.local/share/.../<名前>
 #   state/<ファイル>         -> ~/.local/state/<ファイル> (無いときだけコピー)
+#   seed/<ファイル>          -> ~/<ファイル> (無いときだけコピー。アプリ自身が書き換える
+#                               設定の初期値: Claude Code や Codex の設定など。
+#                               中の @HOME@ はホームのパスに置き換わる)
 #   machines/<ホスト名>/config/<ファイル> -> ~/.config/<ファイル> (機体ごと)
 let
   user = config.my.user.name;
@@ -60,6 +63,7 @@ let
   homeFiles = map (e: e.path) (lib.filter (e: e.type != "symlink") homeEntries);
   homeLinks = map (e: e.path) (lib.filter (e: e.type == "symlink") homeEntries);
   stateFiles = filesIn (src + "/state");
+  seedFiles = filesIn (src + "/seed");
 
   # 機体ごとのファイル (モニター配置など)。リンク済みの config/<名前>/ の
   # 中に置くものは作業コピー側に、それ以外は ~/.config に直接リンクする。
@@ -110,6 +114,9 @@ in
           seed ${lib.escapeShellArg "${src + "/state"}/${f}"} "''${XDG_STATE_HOME:-$HOME/.local/state}"/${lib.escapeShellArg f}
         '') stateFiles}
         ${lib.concatMapStrings (f: ''
+          seed ${lib.escapeShellArg "${src + "/seed"}/${f}"} "$HOME"/${lib.escapeShellArg f}
+        '') seedFiles}
+        ${lib.concatMapStrings (f: ''
           # home/ でリンクとして追跡しているもの: 同じリンクをホームに作る。
           want="$(readlink ${lib.escapeShellArg "${src + "/home"}/${f}"})"
           dst="$HOME"/${lib.escapeShellArg f}
@@ -120,6 +127,17 @@ in
           fi
         '') homeLinks}
         repo=${lib.escapeShellArg repo}
+        # 使用中の壁紙へのリンクは実行時の状態なので ~/.local/state に置く
+        # (以前は追跡している config/hypr/<シェル>/ の中にあった)。以前の場所の
+        # リンクが実在する画像を指していれば、最初の 1 回だけ引き継ぐ。
+        for shell in capsule meridian; do
+          old="$repo/config/hypr/$shell/current-wallpaper"
+          new="''${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-$shell/current-wallpaper"
+          if [ ! -L "$new" ] && [ -L "$old" ] && [ -e "$old" ] && [[ ! -v DRY_RUN ]]; then
+            mkdir -p "$(dirname "$new")"
+            ln -s "$(readlink "$old")" "$new"
+          fi
+        done
         if [ -d "$repo/config" ] && [[ ! -v DRY_RUN ]]; then
           ${lib.concatMapStrings (f: ''
             # 機体ごとのファイル: 作業コピーの config/ から machines/ へリンクする。

@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Agent PreToolUse hook: deny shell commands that start Antigravity (agy).
+
+Reads the hook JSON (Claude Code / Codex) on stdin. Exit 2 + stderr = block.
+Also usable as `block-antigravity-hook --check '<command>'` for testing.
+"""
+import json, os, re, shlex, sys
+
+BLOCKED_NAMES = re.compile(r"^(agy|antigravity[\w.-]*)$", re.I)
+WRAPPERS = {"sudo", "env", "exec", "nohup", "command", "builtin", "time", "nice",
+            "setsid", "xargs", "doas", "caffeinate", "stdbuf", "unbuffer", "script",
+            "systemd-run", "flatpak-spawn", "nix-shell", "eval", "watch", "then",
+            "do", "else", "!", "{"}
+SHELLS = {"bash", "sh", "zsh", "fish", "dash", "ksh"}
+SEPS = {";", "&", "&&", "|", "||", "(", ")", "\n", "|&", ";;"}
+REASON = ("Antigravity (agy) をエージェントから起動することは禁止されている"
+          "（オーナー設定 block-antigravity-hook）。agy / antigravity は使わず別の方法で進めること。")
+
+
+def base(tok):
+    return os.path.basename(tok.rstrip("/"))
+
+
+def tokens(cmd):
+    lex = shlex.shlex(cmd.replace("$(", " ( ").replace("`", " ; "),
+                      posix=True, punctuation_chars=";&|()\n")
+    lex.whitespace = " \t\r"
+    lex.whitespace_split = True
+    lex.commenters = ""
+    return list(lex)
+
+
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n\s*\2\s*(?=\n|$)", re.S)
+
+
+def strip_heredocs(cmd):
+    # heredoc bodies are data (file contents, messages), not commands to run;
+    # keep the line that opens the heredoc so the command itself is still checked
+    # ...unless the heredoc is fed to a shell (bash <<EOF / ssh host <<EOF)
+    def repl(m):
+        line_start = cmd.rfind("\n", 0, m.start()) + 1
+        prefix = cmd[line_start:m.start()] + m.group(0).split("\n", 1)[0]
+        if re.search(r"(^|[\s;&|(/])(bash|sh|zsh|dash|ksh|fish|ssh|mosh)\b", prefix):
+            return m.group(0)
+        return m.group(0).split("\n", 1)[0] + "\n"
+    return HEREDOC.sub(repl, cmd)
+
+
+def blocked(cmd, depth=0):
+    if depth > 6:
+        return False
+    cmd = strip_heredocs(cmd)
+    low = cmd.lower()
+    try:
+        toks = tokens(cmd)
+    except ValueError:
+        return bool(re.search(r"(^|[\s;&|(/`'\"])(agy|antigravity)(\s|$|['\"])", low))
+    # Token-level checks only, so prose inside a quoted argument (e.g. --body "...")
+    # is never matched.
+    # NOTE: Orca workers (orca orchestration worker-start --agent antigravity) are
+    # allowed on purpose (owner, 2026-12-01). Only direct agy / app launches are blocked.
+    # App launchers: open -a Antigravity / Antigravity.app, gtk-launch, xdg-open, flatpak run
+    simple, cur = [], []
+    for t in toks + [";"]:
+        if t in SEPS:
+            if cur:
+                simple.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    for sc in simple:
+        words = [w for w in sc if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w)]
+        if words and base(words[0]) in {"open", "gtk-launch", "xdg-open", "flatpak"}:
+            if any(re.match(r"^(\S*/)?antigravity(\.app|\.desktop)?/?$|^antigravity", base(w).lower())
+                   for w in words[1:]):
+                return True
+    i, start = 0, True
+    while i < len(toks):
+        t = toks[i]
+        if t in SEPS:
+            start = True; i += 1; continue
+        if not start:
+            i += 1; continue
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", t):  # VAR=val
+            i += 1; continue
+        b = base(t)
+        if BLOCKED_NAMES.match(b):
+            return True
+        if b in WRAPPERS:
+            # wrapper options may take arguments (env -u X, sudo -u user):
+            # treat any blocked name among the wrapper's own words as a launch
+            j = i + 1
+            while j < len(toks) and toks[j] not in SEPS:
+                if BLOCKED_NAMES.match(base(toks[j])):
+                    return True
+                j += 1
+            i += 1
+            while i < len(toks) and toks[i].startswith("-"):
+                i += 1
+            continue
+        if b == "timeout":
+            i += 1
+            while i < len(toks) and (toks[i].startswith("-") or re.match(r"^\d", toks[i])):
+                i += 1
+            continue
+        if b in SHELLS:
+            rest = toks[i + 1:]
+            for j, a in enumerate(rest):
+                if a in SEPS:
+                    break
+                if a.startswith("-") and "c" in a.lstrip("-") and j + 1 < len(rest):
+                    if blocked(rest[j + 1], depth + 1):
+                        return True
+                    break
+        if b in {"ssh", "mosh", "orca-ssh"} or b.endswith("ssh"):
+            # everything after the host is a remote command string
+            rest, k = [], i + 1
+            while k < len(toks) and toks[k] not in SEPS and toks[k].startswith("-"):
+                k += 2 if toks[k] in {"-p", "-i", "-l", "-o", "-J", "-F", "-E", "-L", "-R", "-D", "-W", "-b", "-c", "-m", "-S", "-O", "-Q", "-w", "-e", "-B", "-I"} else 1
+            k += 1  # host
+            while k < len(toks) and toks[k] not in SEPS:
+                rest.append(toks[k]); k += 1
+            if rest and blocked(" ".join(rest), depth + 1):
+                return True
+        start = False
+        i += 1
+    return False
+
+
+def extract(data):
+    ti = data.get("tool_input") or data.get("toolInput") or {}
+    c = ti.get("command") if isinstance(ti, dict) else None
+    if c is None and isinstance(ti, dict):
+        c = ti.get("cmd")
+    if isinstance(c, list):
+        c = " ".join(shlex.quote(x) for x in c)
+    return c or ""
+
+
+def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "--check":
+        cmd = " ".join(sys.argv[2:])
+        print("BLOCK" if blocked(cmd) else "ok")
+        return 0
+    raw = sys.stdin.read()
+    try:
+        data = json.loads(raw)
+    except Exception:
+        return 0
+    cmd = extract(data)
+    if cmd and blocked(cmd):
+        print(REASON, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

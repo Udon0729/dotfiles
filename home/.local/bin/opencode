@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+base="$HOME/.local/share/opencode-launcher"
+# The launcher updates before startup and patches each release for NixOS.
+export OPENCODE_DISABLE_AUTOUPDATE=true
+if [[ "${OPENCODE_SKIP_UPDATE:-0}" != 1 ]]; then
+    if ! timeout 240 "$HOME/.local/bin/opencode-update"; then
+        echo 'OpenCode の更新に失敗しました。導入済みの版で起動します。' >&2
+    fi
+fi
+if [[ ! -x "$base/current" ]]; then
+    echo 'OpenCode がありません。opencode-update を実行してください。' >&2
+    exit 1
+fi
+exec "$base/current" "$@"

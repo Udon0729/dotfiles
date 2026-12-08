@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // ~/.local/bin/opencode updates before startup and adapts the binary to NixOS.
+  // Disable the built-in updater so it cannot replace that adapted executable.
+  "update": "disable",
+  // Owner rule 2026-12-01: agents must not launch Antigravity (agy)
+  "permission": {
+    "bash": {
+      "*": "allow",
+      "agy*": "deny",
+      "*/agy *": "deny",
+      "antigravity*": "deny"
+    }
+  }
+}

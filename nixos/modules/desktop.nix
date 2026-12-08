@@ -158,7 +158,7 @@ in
 
   environment.systemPackages = with pkgs; [
     git
-    gh
+    # gh は github.nix (引き継いだトークンを渡すラッパー) が入れる。
     fastfetch
 
     # かわいいbash環境 (~/.bashrc と ~/.config/starship.toml で設定)
@@ -173,6 +173,9 @@ in
     vim
     curl
     wget
+    # fetch-assets.sh (大きなファイルの取得) が使う。
+    rsync
+    jq
     unzip
     zip
 

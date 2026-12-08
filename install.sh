@@ -16,6 +16,17 @@
 #      sign-in) and installed for root
 #   3. nixos-rebuild switch: the system, the links from the home directory
 #      into this repository (Home Manager), and the secrets (sops-nix)
+#   4. claude, opencode, wrangler and cf are fetched from their distributors
+#   5. the machine joins the tailnet (one sign-in in a browser)
+#   6. the wallpapers and lock screen themes, too large for git, are copied
+#      from a machine on the tailnet that has them (fetch-assets.sh)
+#   7. the new host definition is committed and pushed
+#
+# A machine that was handed over earlier is brought up to date the same way:
+#   git pull && ./install.sh
+#
+# The source of step 6 can be named for one run:
+#   DOTFILES_ASSET_SOURCE=<host or directory> ./install.sh
 #
 # Re-running is safe: a host that is already defined is only rebuilt.
 set -euo pipefail
@@ -101,7 +112,8 @@ say "key for the encrypted secrets (1Password)"
 # --- 3. system, home links, secrets -----------------------------------------
 say "building and switching to the system (this can take a while the first time)"
 nixos-rebuild switch --flake "$REPO/nixos#$NAME" --sudo
-export PATH="/run/current-system/sw/bin:/run/wrappers/bin:$PATH"
+# The new system's commands (tailscale, rsync), wherever this was started from.
+export PATH="$PATH:/run/current-system/sw/bin:/run/wrappers/bin"
 
 # Home Manager links the home directory in a system service.
 if ! systemctl is-active -q "home-manager-$ME.service"; then
@@ -109,11 +121,81 @@ if ! systemctl is-active -q "home-manager-$ME.service"; then
   die "the links into the home directory were not made (home-manager-$ME.service)"
 fi
 
-# The GitHub token is decrypted to /run/secrets; gh keeps its own copy.
-if ! gh auth status >/dev/null 2>&1 && [ -r /run/secrets/github_token ]; then
-  gh auth login --hostname github.com --git-protocol https --with-token \
-      < /run/secrets/github_token && gh auth setup-git &&
-    echo "signed in to GitHub (gh)" || echo "gh sign-in failed; run 'gh auth login' later"
+# The sessions used to rewrite two tracked links (the wallpaper in use); they
+# now keep that link in ~/.local/state. Put the tracked ones back as they are
+# in git, so that the working copy is clean and later pulls cannot stop on them.
+git checkout -q -- config/hypr/capsule/current-wallpaper config/hypr/meridian/current-wallpaper 2>/dev/null || true
+
+# GitHub: nothing to register. The token is one of the secrets, and gh reads
+# it from /run/secrets every time it runs (nixos/modules/github.nix), so the
+# sign-in does not depend on this session's keyring and survives the reboot.
+[ -r /run/secrets/github_token ] ||
+  echo "note: /run/secrets/github_token is not there; gh will need 'gh auth login'" >&2
+
+# What could not be finished is listed at the end instead of stopping here.
+left=()
+
+# --- 4. command-line tools that follow their distributors' latest ------------
+# Their launchers are in ~/.local/bin (home/.local/bin); each fetches the
+# program itself. Done here so that nothing is left for the first use.
+say "claude, opencode, wrangler, cf (latest versions)"
+for tool in claude-code-update opencode-update "npm-global-tool install"; do
+  # shellcheck disable=SC2086
+  "$HOME/.local/bin/"$tool ||
+    left+=("install a command-line tool (needs the network):  ~/.local/bin/$tool")
+done
+
+# --- 5. tailnet --------------------------------------------------------------
+say "Tailscale"
+if ! TS="$(command -v tailscale)"; then
+  left+=("join the tailnet (tailscale was not found):  sudo tailscale up")
+elif "$TS" status >/dev/null 2>&1; then
+  echo "this machine is already on the tailnet"
+else
+  echo "Sign in to Tailscale: open the address printed below in a browser (any device)."
+  echo "(Ctrl-C skips this step; the rest continues.)"
+  trap 'echo; echo "skipped"' INT
+  sudo "$TS" up || true
+  trap - INT
+  "$TS" status >/dev/null 2>&1 || left+=("join the tailnet:  sudo tailscale up")
+fi
+
+# --- 6. large assets ---------------------------------------------------------
+say "wallpapers and lock screen themes (too large for git)"
+./fetch-assets.sh ||
+  left+=("fetch the wallpapers and lock screen themes:  ./fetch-assets.sh <a machine or directory that has them>")
+
+# --- 7. the new host, recorded in git ----------------------------------------
+say "recording $HOST in git"
+if [ -z "$(git status --porcelain -- "$HOST")" ]; then
+  echo "already committed"
+else
+  ident=()
+  git config user.name >/dev/null || ident+=(-c "user.name=$ME")
+  git config user.email >/dev/null || ident+=(-c "user.email=$ME@$NAME")
+  git "${ident[@]}" commit -q -m "hosts: add $NAME" -- "$HOST" && echo "committed $HOST" ||
+    left+=("commit the new host:  git add $HOST && git commit")
+fi
+branch="$(git symbolic-ref -q --short HEAD || true)"
+host_tree="$(git rev-parse -q --verify "HEAD:$HOST" || true)"
+pushed() { # is this host definition in a branch of the origin?
+  local ref
+  for ref in $(git for-each-ref --format='%(refname)' refs/remotes/origin); do
+    [ "$(git rev-parse -q --verify "$ref:$HOST" 2>/dev/null)" = "$host_tree" ] && return 0
+  done
+  return 1
+}
+if [ -z "$host_tree" ] || ! git remote get-url origin >/dev/null 2>&1; then
+  :
+elif pushed; then
+  echo "already pushed"
+elif [ -n "$branch" ] && git push -q origin "HEAD:refs/heads/$branch" 2>/dev/null; then
+  echo "pushed to origin/$branch"
+elif git push -q origin "HEAD:refs/heads/host/$NAME"; then
+  # The branch itself did not take the push (protected, or it has moved on).
+  echo "pushed to the branch host/$NAME of the origin: merge it from there"
+else
+  left+=("push the new host:  git push")
 fi
 
 say "done"
@@ -121,9 +203,13 @@ cat <<MSG
 Reboot, then pick "Hyprland" in the session menu on the login screen
 (SDDM remembers the choice).
 
-Still by hand:
-  - join the tailnet:  sudo tailscale up
-  - wallpapers and lock screen themes (too large for git):
-      ./fetch-assets.sh <a machine or directory that has them>
-  - commit and push the new host:  git add -A && git commit && git push
+Sign-ins that cannot be copied between machines are made when each program
+is first used: Claude Code, Codex, OpenCode, wrangler, Antigravity, Zed,
+the browsers. gh is already signed in.
 MSG
+if [ ${#left[@]} -gt 0 ]; then
+  echo
+  echo "Not finished in this run (re-running $0 is safe):" >&2
+  printf '  - %s\n' "${left[@]}" >&2
+  exit 3
+fi
