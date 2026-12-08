@@ -54,11 +54,12 @@ with tarfile.open(work / 'package.tgz') as archive:
     with archive.extractfile(member) as source, (work / 'opencode').open('wb') as target:
         shutil.copyfileobj(source, target)
 PY
-# The loader and its libraries are named by their fixed path, not by a
-# /nix/store path, so the binary keeps working after the system is updated.
-patchelf \
-    --set-interpreter "$runtime/glibc/lib/ld-linux-x86-64.so.2" \
-    --set-rpath "$runtime/glibc/lib" "$work/opencode"
+# The loader is named by its fixed path, not by a /nix/store path, so the
+# binary keeps working after the system is updated. Only the loader is
+# changed: it finds libc and the rest next to itself. (Adding a library
+# path as well moves parts of the file, and the result crashes at startup
+# for some path lengths.)
+patchelf --set-interpreter "$runtime/glibc/lib/ld-linux-x86-64.so.2" "$work/opencode"
 chmod 700 "$work/opencode"
 actual=$(OPENCODE_DISABLE_AUTOUPDATE=true timeout 15 "$work/opencode" --version)
 [[ "$actual" == "opencode v$version" ]] || { echo 'OpenCode version check failed' >&2; exit 1; }
