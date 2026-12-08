@@ -46,7 +46,7 @@ say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "e2e: $*" >&2; exit 1; }
 
 IDS=(A1 A2 B1 B2 B3 B4 B5 B6 B7 C1 C2 C3 C4 C5 C6 D1 D2 D3 D4 D5 E1 F1 F2 F3 F4 G1
-  H1 H2 H3 H4 H5 H6 H7 H8 I1 I2 I3 J1 J2 J3)
+  H1 H2 H3 H4 H5 H6 H7 H8 I1 I2 I3 J1 J2 J3 K1)
 SHARE="$WORK/share"
 RESULTS="$SHARE/results"
 SSH_PORT="${E2E_SSH_PORT:-2242}"

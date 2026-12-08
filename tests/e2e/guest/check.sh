@@ -407,8 +407,27 @@ j2() {
   return $rc
 }
 
+# --- K: the units the Meridian session starts --------------------------------
+k1() {
+  local rc=0 n=0 u f exe units
+  unit_file() { for d in "$H/.config/systemd/user" /etc/systemd/user; do [ -e "$d/$1" ] && { echo "$d/$1"; return 0; }; done; return 1; }
+  f=$(unit_file hyprland-meridian.target) || { echo "no hyprland-meridian.target"; return 1; }
+  units=$( { sed -n 's/^Wants=//p' "$f" | tr ' ' '\n'
+             grep -rhoE 'hyprland-meridian-[a-z0-9-]+\.service' "$S/repo/config/hypr/meridian/scripts"; } | sort -u)
+  for u in hyprland-meridian.target $units; do
+    n=$((n + 1))
+    f=$(unit_file "$u") || { rc=1; echo "missing: $u;"; continue; }
+    grep -q munaoka "$f" && { rc=1; echo "$u names munaoka;"; }
+    case "$u" in *.service) ;; *) continue ;; esac
+    exe=$(sed -n 's/^ExecStart=[-@+!]*//p' "$f" | head -1 | cut -d' ' -f1 | sed "s|%h|$H|g")
+    asuser test -x "$exe" || { rc=1; echo "$u: ExecStart '$exe' is not executable;"; }
+  done
+  [ "$rc" = 0 ] && echo "$n units present, every ExecStart executable"
+  return $rc
+}
+
 for id in b1 b2 b3 b4 b5 b6 b7 c1 c2 c3 c4 c5 c6 d1 d2 d3 d4 d5 e1 f4 g1 \
-  h1 h2 h3 h4 h5 h6 h7 h8 i1 i2 i3 j1 j2; do
+  h1 h2 h3 h4 h5 h6 h7 h8 i1 i2 i3 j1 j2 k1; do
   check "${id^^}" "$id"
 done
 ! grep -q $'\tFAIL\t' "$OUT"

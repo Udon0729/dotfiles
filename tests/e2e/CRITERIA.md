@@ -142,6 +142,16 @@ VM が本物の配布元から取得する (代役なし)。
 | J2 | 再起動後、`targets.sh` の `ASSET_DIRS` がすべて `~` にあり、取得元 (テストではダミーのファイルを置いたディレクトリ。接続先として 1 コマンドに渡す) の全ファイルと内容が一致する |
 | J3 | 取得元の機体の名前が共通部分に直書きされていない: 取得元は `targets.sh` の 1 か所の設定か、tailnet 上の探索で決まる (`fetch-assets.sh` と `install.sh` に機体名が無い) |
 
+### K. Meridian のユーザーユニット (3 回目の追加。実装より先に決めた)
+
+Meridian セッション (`config/hypr/meridian/scripts/session`) は systemd のユーザー
+ユニット `hyprland-meridian.target` を起動する。今の機体では、このユニット群を
+`~/.config/systemd/user` に手で置いていた。
+
+| ID | 基準 |
+|---|---|
+| K1 | Meridian シェルを有効にした機体 (既定) で、`hyprland-meridian.target`、それが `Wants=` で挙げる全ユニット、セッションのスクリプトが名前で呼ぶユニット (`config/hypr/meridian/scripts/` に現れる `hyprland-meridian-*.service`) が、`<ユーザー>` のユーザーユニットの探索パス (`/etc/systemd/user` か `~/.config/systemd/user`) にある。各 service の `ExecStart` の実行ファイルが (`%h` を `<ユーザー>` のホームとして) 存在して実行でき、ユニットに `munaoka` を含むパスが無い |
+
 ## 記録
 
 ハーネスは 1 コマンドの出力、各項目の PASS/FAIL と理由、失敗時の該当ログを
