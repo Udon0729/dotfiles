@@ -24,13 +24,22 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
 2. 秘密の復号鍵を 1Password から取り出して置く
 3. `nixos-rebuild switch`: システム、ホームからこのリポジトリへのリンク
    (Home Manager)、秘密の配置 (sops-nix) が一度に行われる
-4. Tailscale にログインする (`sudo tailscale up`。既に参加していれば何もしない)
-5. 壁紙と qylock のテーマ (git に入れない大きなファイル) を、tailnet 上で
+4. `claude`、`opencode`、`wrangler`、`cf` の本体を配布元から取得する
+5. Tailscale にログインする (`sudo tailscale up`。既に参加していれば何もしない)
+6. 壁紙と qylock のテーマ (git に入れない大きなファイル) を、tailnet 上で
    それを持っている PC から取得する (`fetch-assets.sh`)
+7. 作ったホスト定義をコミットして push する (今のブランチへ。受け付けられ
+   なければ `host/<ホスト名>` というブランチへ)
 
-4 と 5 が済まなかった場合 (ログインを飛ばした、持っている PC が起動していない
+4〜7 が済まなかった場合 (ログインを飛ばした、持っている PC が起動していない
 など) も 1〜3 は反映済みで、何が残ったかを最後に表示して終了コード 3 で終わる。
 `install.sh` をもう一度実行すれば残りだけが行われる。
+
+既に引き継いだ PC に、その後リポジトリに足されたものを反映するのも同じ:
+
+```sh
+cd ~/dotfiles && git pull && ./install.sh
+```
 
 - 別のホスト名にする: `~/dotfiles/install.sh <ホスト名>` (インストーラー既定の
   `nixos` のままで、同名の別の機体が既に登録されている場合など)
@@ -39,13 +48,11 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
   `DOTFILES_ASSET_SOURCE=<ホスト名、ユーザー@ホスト名、またはディレクトリ> ~/dotfiles/install.sh`
   (指定しなければ tailnet 上の PC を順に調べる。下の「git に入れないもの」)
 
-残る手作業:
-
-- 作られたホスト定義のコミットと push
-- モニター配置: nwg-displays で配置する (下の「機体ごとのファイル」)
-- 機体間でコピーできないログイン: Claude Code、Codex、OpenCode、wrangler、
-  Antigravity、Zed、ブラウザ (下の「秘密」を参照)。`gh` はログイン不要
-  (下の「GitHub (gh)」)
+1 コマンドのあとに残るのは、機体間でコピーできないログインだけ: Claude Code、
+Codex、OpenCode、wrangler、Antigravity、Zed、ブラウザ (下の「秘密」を参照。
+それぞれ最初に使うときにログインする)。`gh` はログイン不要 (下の「GitHub (gh)」)。
+モニターの配置はその PC のものなので、引き継ぐものは無い (nwg-displays で配置
+する。下の「機体ごとのファイル」)。
 
 ### 構成を変えたあとの再適用
 
@@ -134,7 +141,7 @@ Sunshine、SDDM から Hyprland への自動ログイン) も既定で有効で�
 
 引き継がれないのは、その機体のハードウェアや役割そのものだけで、
 `nixos/hosts/<ホスト名>/` に置く: カーネルパラメーター、CPU に合わせた性能調整、
-ホームサーバー (`hosts/nixos/homeserver.nix`。1 台だけが担い、その機体の Tailscale
+ホームサーバー (`hosts/<その機体>/homeserver.nix`。1 台だけが担い、その機体の Tailscale
 アドレスに結び付いている)。
 
 ### 秘密 (SSH 鍵、API キー、トークン)
@@ -197,14 +204,14 @@ gh を使う (`/etc/gitconfig` で宣言)。
 ### 開発ツール (以前は手で入れていたもの)
 
 nixpkgs の固定版では古くなるツールは、配布元の最新版をホームに取得する
-スクリプトを `home/.local/bin/` に置いてある。新しい PC では、最初に実行した
-ときに本体が入る (ネットワークが要る)。
+スクリプトを `home/.local/bin/` に置いてある。本体は `install.sh` が取得する
+(そこで取得できなかった場合は、最初に実行したときに入る)。
 
 | コマンド | 仕組み |
 |---|---|
 | `claude` | 起動のたびに配布元の `latest` を確認し、新しければ取得してチェックサムを検証してから起動する (`claude-code-update`)。確認を省く: `CLAUDE_CODE_SKIP_UPDATE=1 claude` |
 | `opencode` | 同じ (`opencode-update`、npm の `@opencode/cli-linux-x64`)。省く: `OPENCODE_SKIP_UPDATE=1 opencode` |
-| `wrangler`、`cf` | 最初の実行で npm の最新版を `~/.local/share/npm-global` に入れる (`npm-global-tool`)。上げる: `npm-global-tool update` |
+| `wrangler`、`cf` | npm の最新版を `~/.local/share/npm-global` に入れる (`npm-global-tool install`)。上げる: `npm-global-tool update` |
 | `codex` | nixpkgs から (専用の入力 `codexPkgs`)。上げる: `codex-update` (その入力だけ更新して再構築する) |
 | `wayluse` | 配布元の flake から (入力 `wayluse`)。デーモンはユーザーの systemd ユニットで、Claude Code 用のスキルも同じコミットのものがリンクされる。上げる: `nix flake update wayluse --flake ~/dotfiles/nixos` と再適用 |
 | `block-antigravity-hook` | エージェントが Antigravity (`agy`) を起動するのを止めるフック。Claude Code と Codex の設定 (`seed/`)、OpenCode の設定 (`home/`) から呼ばれる |

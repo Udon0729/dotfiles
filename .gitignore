@@ -29,6 +29,11 @@ key.txt
 /config/hypr/monitors.conf
 /config/hypr/workspaces.conf
 
+# The wallpaper in use: a link into ~/Pictures/Wallpapers that the session
+# makes when it starts (set-wallpaper --restore, from the state in state/)
+/config/hypr/capsule/current-wallpaper
+/config/hypr/meridian/current-wallpaper
+
 # Large assets that sit next to tracked files (see fetch-assets.sh)
 /share/qylock-trial/repo
 /share/qylock-trial/astronaut

@@ -16,11 +16,16 @@
 #      sign-in) and installed for root
 #   3. nixos-rebuild switch: the system, the links from the home directory
 #      into this repository (Home Manager), and the secrets (sops-nix)
-#   4. the machine joins the tailnet (one sign-in in a browser)
-#   5. the wallpapers and lock screen themes, too large for git, are copied
+#   4. claude, opencode, wrangler and cf are fetched from their distributors
+#   5. the machine joins the tailnet (one sign-in in a browser)
+#   6. the wallpapers and lock screen themes, too large for git, are copied
 #      from a machine on the tailnet that has them (fetch-assets.sh)
+#   7. the new host definition is committed and pushed
 #
-# The source of step 5 can be named for one run:
+# A machine that was handed over earlier is brought up to date the same way:
+#   git pull && ./install.sh
+#
+# The source of step 6 can be named for one run:
 #   DOTFILES_ASSET_SOURCE=<host or directory> ./install.sh
 #
 # Re-running is safe: a host that is already defined is only rebuilt.
@@ -125,7 +130,17 @@ fi
 # What could not be finished is listed at the end instead of stopping here.
 left=()
 
-# --- 4. tailnet --------------------------------------------------------------
+# --- 4. command-line tools that follow their distributors' latest ------------
+# Their launchers are in ~/.local/bin (home/.local/bin); each fetches the
+# program itself. Done here so that nothing is left for the first use.
+say "claude, opencode, wrangler, cf (latest versions)"
+for tool in claude-code-update opencode-update "npm-global-tool install"; do
+  # shellcheck disable=SC2086
+  "$HOME/.local/bin/"$tool ||
+    left+=("install a command-line tool (needs the network):  ~/.local/bin/$tool")
+done
+
+# --- 5. tailnet --------------------------------------------------------------
 say "Tailscale"
 if ! TS="$(command -v tailscale)"; then
   left+=("join the tailnet (tailscale was not found):  sudo tailscale up")
@@ -140,18 +155,52 @@ else
   "$TS" status >/dev/null 2>&1 || left+=("join the tailnet:  sudo tailscale up")
 fi
 
-# --- 5. large assets ---------------------------------------------------------
+# --- 6. large assets ---------------------------------------------------------
 say "wallpapers and lock screen themes (too large for git)"
 ./fetch-assets.sh ||
   left+=("fetch the wallpapers and lock screen themes:  ./fetch-assets.sh <a machine or directory that has them>")
+
+# --- 7. the new host, recorded in git ----------------------------------------
+say "recording $HOST in git"
+if [ -z "$(git status --porcelain -- "$HOST")" ]; then
+  echo "already committed"
+else
+  ident=()
+  git config user.name >/dev/null || ident+=(-c "user.name=$ME")
+  git config user.email >/dev/null || ident+=(-c "user.email=$ME@$NAME")
+  git "${ident[@]}" commit -q -m "hosts: add $NAME" -- "$HOST" && echo "committed $HOST" ||
+    left+=("commit the new host:  git add $HOST && git commit")
+fi
+branch="$(git symbolic-ref -q --short HEAD || true)"
+host_tree="$(git rev-parse -q --verify "HEAD:$HOST" || true)"
+pushed() { # is this host definition in a branch of the origin?
+  local ref
+  for ref in $(git for-each-ref --format='%(refname)' refs/remotes/origin); do
+    [ "$(git rev-parse -q --verify "$ref:$HOST" 2>/dev/null)" = "$host_tree" ] && return 0
+  done
+  return 1
+}
+if [ -z "$host_tree" ] || ! git remote get-url origin >/dev/null 2>&1; then
+  :
+elif pushed; then
+  echo "already pushed"
+elif [ -n "$branch" ] && git push -q origin "HEAD:refs/heads/$branch" 2>/dev/null; then
+  echo "pushed to origin/$branch"
+elif git push -q origin "HEAD:refs/heads/host/$NAME"; then
+  # The branch itself did not take the push (protected, or it has moved on).
+  echo "pushed to the branch host/$NAME of the origin: merge it from there"
+else
+  left+=("push the new host:  git push")
+fi
 
 say "done"
 cat <<MSG
 Reboot, then pick "Hyprland" in the session menu on the login screen
 (SDDM remembers the choice).
 
-Still by hand:
-  - commit and push the new host:  git add -A && git commit && git push
+Sign-ins that cannot be copied between machines are made when each program
+is first used: Claude Code, Codex, OpenCode, wrangler, Antigravity, Zed,
+the browsers. gh is already signed in.
 MSG
 if [ ${#left[@]} -gt 0 ]; then
   echo
