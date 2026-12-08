@@ -334,8 +334,7 @@ h7() {
     [ -n "$bin" ] && [ -f "$bin" ] || { rc=1; echo "$d: nothing installed;"; continue; }
     links=$(find "$H/.local/share/$d" -maxdepth 1 -type l -lname '/nix/store/*' | tr '\n' ' ')
     [ -z "$links" ] || { rc=1; echo "$d: links into /nix/store: $links;"; }
-    # PT_INTERP is in the first page of the file.
-    interp=$(head -c 4096 "$bin" | LC_ALL=C grep -a -o -m1 '/[[:print:]]*ld-[[:print:]]*\.so[.0-9]*' | head -1)
+    interp=$(python3 "$S/guest/elf-interp.py" "$bin" 2>&1) || interp=""
     [ -n "$interp" ] || { rc=1; echo "$d: no ELF interpreter found;"; continue; }
     case "$interp" in /nix/store/*) rc=1; echo "$d: interpreter is $interp;" ;; *) echo "$d: interpreter $interp;" ;; esac
     [ -e "$interp" ] || { rc=1; echo "$d: $interp does not exist;"; }

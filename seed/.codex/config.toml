@@ -1,0 +1,9 @@
+approvals_reviewer = "user"
+approval_policy = "never"
+default_permissions = ":danger-full-access"
+model = "gpt-6.1-sol"
+model_reasoning_effort = "medium"
+service_tier = "fast"
+
+[notice]
+hide_rate_limit_model_nudge = true

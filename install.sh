@@ -16,6 +16,12 @@
 #      sign-in) and installed for root
 #   3. nixos-rebuild switch: the system, the links from the home directory
 #      into this repository (Home Manager), and the secrets (sops-nix)
+#   4. the machine joins the tailnet (one sign-in in a browser)
+#   5. the wallpapers and lock screen themes, too large for git, are copied
+#      from a machine on the tailnet that has them (fetch-assets.sh)
+#
+# The source of step 5 can be named for one run:
+#   DOTFILES_ASSET_SOURCE=<host or directory> ./install.sh
 #
 # Re-running is safe: a host that is already defined is only rebuilt.
 set -euo pipefail
@@ -101,7 +107,8 @@ say "key for the encrypted secrets (1Password)"
 # --- 3. system, home links, secrets -----------------------------------------
 say "building and switching to the system (this can take a while the first time)"
 nixos-rebuild switch --flake "$REPO/nixos#$NAME" --sudo
-export PATH="/run/current-system/sw/bin:/run/wrappers/bin:$PATH"
+# The new system's commands (tailscale, rsync), wherever this was started from.
+export PATH="$PATH:/run/current-system/sw/bin:/run/wrappers/bin"
 
 # Home Manager links the home directory in a system service.
 if ! systemctl is-active -q "home-manager-$ME.service"; then
@@ -109,12 +116,34 @@ if ! systemctl is-active -q "home-manager-$ME.service"; then
   die "the links into the home directory were not made (home-manager-$ME.service)"
 fi
 
-# The GitHub token is decrypted to /run/secrets; gh keeps its own copy.
-if ! gh auth status >/dev/null 2>&1 && [ -r /run/secrets/github_token ]; then
-  gh auth login --hostname github.com --git-protocol https --with-token \
-      < /run/secrets/github_token && gh auth setup-git &&
-    echo "signed in to GitHub (gh)" || echo "gh sign-in failed; run 'gh auth login' later"
+# GitHub: nothing to register. The token is one of the secrets, and gh reads
+# it from /run/secrets every time it runs (nixos/modules/github.nix), so the
+# sign-in does not depend on this session's keyring and survives the reboot.
+[ -r /run/secrets/github_token ] ||
+  echo "note: /run/secrets/github_token is not there; gh will need 'gh auth login'" >&2
+
+# What could not be finished is listed at the end instead of stopping here.
+left=()
+
+# --- 4. tailnet --------------------------------------------------------------
+say "Tailscale"
+if ! TS="$(command -v tailscale)"; then
+  left+=("join the tailnet (tailscale was not found):  sudo tailscale up")
+elif "$TS" status >/dev/null 2>&1; then
+  echo "this machine is already on the tailnet"
+else
+  echo "Sign in to Tailscale: open the address printed below in a browser (any device)."
+  echo "(Ctrl-C skips this step; the rest continues.)"
+  trap 'echo; echo "skipped"' INT
+  sudo "$TS" up || true
+  trap - INT
+  "$TS" status >/dev/null 2>&1 || left+=("join the tailnet:  sudo tailscale up")
 fi
+
+# --- 5. large assets ---------------------------------------------------------
+say "wallpapers and lock screen themes (too large for git)"
+./fetch-assets.sh ||
+  left+=("fetch the wallpapers and lock screen themes:  ./fetch-assets.sh <a machine or directory that has them>")
 
 say "done"
 cat <<MSG
@@ -122,8 +151,11 @@ Reboot, then pick "Hyprland" in the session menu on the login screen
 (SDDM remembers the choice).
 
 Still by hand:
-  - join the tailnet:  sudo tailscale up
-  - wallpapers and lock screen themes (too large for git):
-      ./fetch-assets.sh <a machine or directory that has them>
   - commit and push the new host:  git add -A && git commit && git push
 MSG
+if [ ${#left[@]} -gt 0 ]; then
+  echo
+  echo "Not finished in this run (re-running $0 is safe):" >&2
+  printf '  - %s\n' "${left[@]}" >&2
+  exit 3
+fi

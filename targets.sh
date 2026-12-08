@@ -8,6 +8,13 @@
 ASSET_DIRS=(Pictures/Wallpapers .local/share/qylock-trial/repo
   .local/share/qylock-trial/astronaut)
 
+# Where fetch-assets.sh copies them from: a machine on the tailnet (`host`
+# or `user@host`) or a directory. This is the one place to name it. Left
+# empty, the machines on the tailnet are asked in turn and the first one
+# that has the assets is used, so no machine's name has to be written here.
+# DOTFILES_ASSET_SOURCE in the environment sets it for one run.
+ASSET_SOURCE="${DOTFILES_ASSET_SOURCE:-}"
+
 # Secrets (SSH key and config, API keys, the GitHub token) are in git,
 # encrypted with sops: nixos/secrets/manifest.nix lists them and where they
 # go, nixos/modules/secrets.nix places them. secrets.sh works with these.

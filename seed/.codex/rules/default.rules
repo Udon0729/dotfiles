@@ -1,0 +1,4 @@
+# Owner rule 2026-12-01: agents must not launch Antigravity (agy)
+prefix_rule(pattern=["agy"], decision="forbidden", justification="Antigravity (agy) をエージェントから起動するのは禁止（オーナー設定）")
+prefix_rule(pattern=["antigravity"], decision="forbidden", justification="Antigravity をエージェントから起動するのは禁止（オーナー設定）")
+prefix_rule(pattern=["/run/current-system/sw/bin/agy"], decision="forbidden", justification="Antigravity (agy) をエージェントから起動するのは禁止（オーナー設定）")

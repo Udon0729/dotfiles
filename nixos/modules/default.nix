@@ -19,6 +19,8 @@
     ./computer-use.nix
     ./orca.nix
     ./horizon-shell.nix
+    ./github.nix
+    ./agent-tools.nix
     ./remote-desktop.nix
   ];
 }

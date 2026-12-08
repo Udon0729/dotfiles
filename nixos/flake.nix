@@ -17,6 +17,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Wayluse (Wayland のウィンドウをエージェントから操作する CLI)。nixpkgs に無い
+    # ので配布元の flake から取る (modules/agent-tools.nix)。
+    wayluse = {
+      url = "github:nakasyou/wayluse";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # 秘密(SSH鍵・APIキーなど)を age で暗号化して nixos/secrets/ に置き、
     # 有効化のときに復号して配置する (modules/secrets.nix)。
     sops-nix = {
