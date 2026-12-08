@@ -46,7 +46,7 @@ say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "e2e: $*" >&2; exit 1; }
 
 IDS=(A1 A2 B1 B2 B3 B4 B5 B6 B7 C1 C2 C3 C4 C5 C6 D1 D2 D3 D4 D5 E1 F1 F2 F3 F4 G1
-  H1 H2 H3 H4 H5 H6 H7 H8 I1 I2 I3 J1 J2 J3 K1)
+  H1 H2 H3 H4 H5 H6 H7 H8 I1 I2 I3 J1 J2 J3 K1 L1 L2 L3 L4 M1)
 SHARE="$WORK/share"
 RESULTS="$SHARE/results"
 SSH_PORT="${E2E_SSH_PORT:-2242}"
@@ -134,6 +134,11 @@ while IFS= read -r d; do
   head -c 300000 /dev/urandom > "$SHARE/fixtures/assets/$d/e2e-asset.bin"
   echo "$marker asset in $d" > "$SHARE/fixtures/assets/$d/nested/e2e-asset.txt"
 done < "$SHARE/fixtures/asset-dirs"
+# The wallpaper the first session restores (state/hyprland-capsule/wallpaper)
+# has to be among the fetched assets (L4).
+first_wallpaper="$(sed 's|^@HOME@/||' "$SHARE/repo/state/hyprland-capsule/wallpaper")"
+mkdir -p "$SHARE/fixtures/assets/$(dirname "$first_wallpaper")"
+head -c 20000 /dev/urandom > "$SHARE/fixtures/assets/$first_wallpaper"
 
 
 # --- VM ----------------------------------------------------------------------
@@ -226,6 +231,13 @@ if [ "$rc" = 0 ] && [ "$elapsed" -le "$COMMAND_TIMEOUT" ]; then
   record A2 PASS "exit 0 in $((elapsed / 60)) min"
 else
   record A2 FAIL "exit code $rc after $((elapsed / 60)) min: $(grep -v '^[[:space:]]*$' "$RESULTS/command.log" | tail -4 | tr '\n\t' '  ' | cut -c1-500)"
+fi
+if [ -s "$RESULTS/m1.tsv" ]; then cat "$RESULTS/m1.tsv" >> "$RESULTS/harness.tsv"
+else record M1 PASS "not exercised in this run (flow '$FLOW' installs once)"; fi
+if grep -qE 'Still by hand|Not finished' "$RESULTS/command.log"; then
+  record L3 FAIL "the command's output lists work left to do: $(grep -A4 -E 'Still by hand|Not finished' "$RESULTS/command.log" | tr '\n\t' '  ' | cut -c1-300)"
+else
+  record L3 PASS "the command's output lists nothing left to do by hand"
 fi
 if [ -s "$RESULTS/interactive.log" ]; then
   record A1 FAIL "$(tr '\n\t' '; ' < "$RESULTS/interactive.log" | cut -c1-500)"

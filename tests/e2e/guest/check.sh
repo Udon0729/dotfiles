@@ -426,8 +426,46 @@ k1() {
   return $rc
 }
 
-for id in b1 b2 b3 b4 b5 b6 b7 c1 c2 c3 c4 c5 c6 d1 d2 d3 d4 d5 e1 f4 g1 \
-  h1 h2 h3 h4 h5 h6 h7 h8 i1 i2 i3 j1 j2 k1; do
+# --- L: nothing is left to do by hand ----------------------------------------
+# Runs before any H check starts one of these commands.
+l1() {
+  local rc=0 f
+  for f in .local/share/claude-code-launcher/current .local/share/opencode-launcher/current \
+    .local/share/npm-global/bin/wrangler .local/share/npm-global/bin/cf; do
+    asuser test -x "$H/$f" || { rc=1; echo "not installed by the one command: ~/$f;"; }
+  done
+  [ "$rc" = 0 ] && echo "claude, opencode, wrangler and cf were installed by the one command"
+  return $rc
+}
+l2() {
+  local dirty mine ref found=""
+  dirty=$(ushell "git -C '$E2E_REPO_IN_VM' status --porcelain -- nixos/hosts/$E2E_HOST" 2>&1)
+  [ -z "$dirty" ] || { echo "uncommitted under nixos/hosts/$E2E_HOST: $(echo "$dirty" | tr '\n' ' ')"; return 1; }
+  mine=$(ushell "git -C '$E2E_REPO_IN_VM' rev-parse HEAD:nixos/hosts/$E2E_HOST" 2> /dev/null) ||
+    { echo "nixos/hosts/$E2E_HOST is not in the working copy's HEAD"; return 1; }
+  for ref in $(ushell "git -C '$H/e2e-origin.git' for-each-ref --format='%(refname)' refs/heads"); do
+    [ "$(ushell "git -C '$H/e2e-origin.git' rev-parse '$ref:nixos/hosts/$E2E_HOST'" 2> /dev/null)" = "$mine" ] && found=$ref
+  done
+  [ -n "$found" ] && { echo "committed, and pushed to the origin as $found"; return 0; }
+  echo "nixos/hosts/$E2E_HOST is committed but in no branch of the origin"
+  return 1
+}
+l4() {
+  local link="$H/.config/hypr/capsule/current-wallpaper" want how="made when the session started" target
+  want=$(sed "s|@HOME@|$H|" "$S/repo/state/hyprland-capsule/wallpaper")
+  if [ ! -L "$link" ]; then
+    how="made by set-wallpaper --restore, run by this check"
+    ushell "'$H/.config/hypr/capsule/scripts/set-wallpaper' --restore" > "$R/l4.log" 2>&1 ||
+      { echo "set-wallpaper --restore failed: $(tail -2 "$R/l4.log")"; return 1; }
+  fi
+  target=$(readlink "$link" 2> /dev/null) || { echo "no ~/.config/hypr/capsule/current-wallpaper"; return 1; }
+  asuser test -f "$target" || { echo "current-wallpaper points to $target, which does not exist"; return 1; }
+  [ "$target" = "$want" ] || { echo "current-wallpaper points to $target, the initial state says $want"; return 1; }
+  echo "current-wallpaper -> ${target#"$H"/} ($how)"
+}
+
+for id in b1 b2 b3 b4 b5 b6 b7 c1 c2 c3 c4 c5 c6 d1 d2 d3 d4 d5 e1 f4 g1 l1 \
+  h1 h2 h3 h4 h5 h6 h7 h8 i1 i2 i3 j1 j2 k1 l2 l4; do
   check "${id^^}" "$id"
 done
 ! grep -q $'\tFAIL\t' "$OUT"

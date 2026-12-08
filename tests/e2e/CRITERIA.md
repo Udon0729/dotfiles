@@ -152,6 +152,30 @@ Meridian セッション (`config/hypr/meridian/scripts/session`) は systemd �
 |---|---|
 | K1 | Meridian シェルを有効にした機体 (既定) で、`hyprland-meridian.target`、それが `Wants=` で挙げる全ユニット、セッションのスクリプトが名前で呼ぶユニット (`config/hypr/meridian/scripts/` に現れる `hyprland-meridian-*.service`) が、`<ユーザー>` のユーザーユニットの探索パス (`/etc/systemd/user` か `~/.config/systemd/user`) にある。各 service の `ExecStart` の実行ファイルが (`%h` を `<ユーザー>` のホームとして) 存在して実行でき、ユニットに `munaoka` を含むパスが無い |
 
+### L. install.sh だけで済む (4 回目の追加。実装より先に決めた)
+
+1 コマンドのあとに残る手作業は、対話でのサインイン (GitHub、1Password、
+Tailscale) と、機体間でコピーできないログイン (Claude Code、Codex、wrangler、
+Antigravity など) だけにする。
+
+| ID | 基準 |
+|---|---|
+| L1 | `claude`、`opencode`、`wrangler`、`cf` の本体は 1 コマンドの中で入る: 再起動後、どのコマンドも実行する前の時点で、`~/.local/share/claude-code-launcher/current`、`~/.local/share/opencode-launcher/current`、`~/.local/share/npm-global/bin/{wrangler,cf}` が実行可能なファイルとしてある |
+| L2 | 作られたホスト定義 (`nixos/hosts/<ホスト名>/`) は 1 コマンドがコミットして push する: 再起動後、作業コピーでその下に未コミットの変更が無く、取得元のリポジトリ (テストでは VM の中に置いた bare リポジトリ) のいずれかのブランチに同じ内容がある |
+| L3 | 1 コマンドの出力に、残った手作業の一覧 (`Still by hand`、`Not finished`) が無い |
+| L4 | 新しい機体の最初のセッションで壁紙が出る: 追跡をやめた `~/.config/hypr/capsule/current-wallpaper` が、セッション開始時に呼ばれる `set-wallpaper --restore` によって (自動ログインでセッションが起動していればその時点で、していなければ検査がこのコマンドを実行して) 作られ、`state/` の初期値が指す、実在する画像を指している |
+
+### M. 取り直して再実行できる (4 回目の追加)
+
+流れ `upgrade`: 空の VM で、まず古い main (`f99f22d`。ひな形が `my.sessions.hyprland`
+と capsule だけを明示していた頃) の 1 コマンドを実行する。ホスト定義は当時の
+install.sh のとおり未コミットのまま残る。そのあと取得元をテスト対象のコミットへ
+進め、`git pull && ./install.sh` を実行して再起動する。
+
+| ID | 基準 |
+|---|---|
+| M1 | ホスト定義が未コミットのままでも `git pull` が止まらず、2 回目の `./install.sh` が終了コード 0 で終わる。再起動後、A〜L の全項目をテスト対象のコミットに対して満たす (流れ `install` の実行では対象外として PASS 表示) |
+
 ## 記録
 
 ハーネスは 1 コマンドの出力、各項目の PASS/FAIL と理由、失敗時の該当ログを

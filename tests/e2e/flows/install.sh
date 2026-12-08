@@ -24,7 +24,7 @@ flow_prepare() {
   local in="$WORK/secret-input" pub stubs="$SHARE/stubs"
   mkdir -p "$in/home" "$in/bin" "$stubs"
   cat > "$RESULTS/stand-ins.txt" <<'T'
-'gh auth login && gh repo clone' -> ハーネスが用意した写しからの git clone
+'gh auth login && gh repo clone' -> ハーネスが用意した写しを VM の中の bare リポジトリに置き、そこからの git clone (push の先もそこ)
 1 コマンドの実行中の gh -> 「サインイン済み」と答えるだけの代役 (README の gh auth login のあとの状態。そのログインは再起動で消える)。トークンは渡さない (ダミーを nix に渡すと GitHub からの取得が 401 になる)。再起動後の検査 (I1-I3) は本物の gh
 GitHub の API (I2 の gh auth status だけ) -> ダミーのトークンにだけ 200 を返す代役
 tailscale (1 コマンドの実行中) -> 呼ばれたことを記録する代役。本物の tailnet にはログインしない
@@ -97,6 +97,8 @@ S
 }
 
 flow_run() {
+  # The origin is a bare repository inside the VM, so that the command can
+  # push the new host to it as it would to GitHub.
   vm_command "$E2E_USER" \
-    "nix-shell -p git gh --run 'git clone -q /run/e2e/src ~/dotfiles && PATH=/run/e2e/stubs:\$PATH DOTFILES_ASSET_SOURCE=/run/e2e/fixtures/assets ~/dotfiles/install.sh'"
+    "nix-shell -p git gh --run 'git clone -q --bare /run/e2e/src ~/e2e-origin.git && git clone -q ~/e2e-origin.git ~/dotfiles && PATH=/run/e2e/stubs:\$PATH DOTFILES_ASSET_SOURCE=/run/e2e/fixtures/assets ~/dotfiles/install.sh'"
 }
