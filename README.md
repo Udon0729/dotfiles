@@ -88,7 +88,7 @@ tests/e2e/run.sh --user <ユーザー名> --host <ホスト名>  # 別の名前�
 | `nixos/modules/secrets.nix` | 秘密の配置 (sops-nix) |
 | `nixos/modules/defaults.nix` | どの機体にも引き継ぐ既定の選択 (セッションとシェル) |
 | `nixos/modules/sessions.nix` | セッション (Plasma / Hyprland) と Hyprland のシェルの選択肢 (`my.sessions.*`) |
-| `nixos/modules/remote-desktop.nix` | オプトイン: wayvnc、Sunshine、Hyprland 自動ログイン |
+| `nixos/modules/remote-desktop.nix` | リモートデスクトップの受け側: wayvnc、Sunshine、Hyprland 自動ログイン (既定で有効) |
 | `nixos/hosts/<ホスト名>/` | その PC 固有: ハードウェア、ユーザー名、既定から外すセッション、オプトインのモジュール |
 | `nixos/hosts/_template/` | 新しいホストのひな形。`install.sh` が使う |
 
@@ -112,10 +112,15 @@ my.sessions.default = "hyprland";                     # SDDM の既定。未指�
 
 外したセッションやシェルの専用パッケージとサービスは入らない。
 
-引き継がれないのは、その機体のハードウェアや役割に結び付くものだけで、
-`nixos/hosts/<ホスト名>/` に置く: カーネルパラメーター、性能調整、JIS キーボードの
-ID、Steam の倍率、自宅 LAN の範囲、リモートデスクトップの受け側
-(`modules/remote-desktop.nix`)、ホームサーバー (`hosts/nixos/homeserver.nix`)。
+同じ `defaults.nix` で、自宅 LAN の範囲、JIS キーボードの ID、Steam の倍率も
+既定で入る。リモートデスクトップの受け側 (`modules/remote-desktop.nix`: wayvnc、
+Sunshine、SDDM から Hyprland への自動ログイン) も既定で有効で、受け側にしない機体は
+`my.remoteDesktop.enable = false;` と書く。
+
+引き継がれないのは、その機体のハードウェアや役割そのものだけで、
+`nixos/hosts/<ホスト名>/` に置く: カーネルパラメーター、CPU に合わせた性能調整、
+ホームサーバー (`hosts/nixos/homeserver.nix`。1 台だけが担い、その機体の Tailscale
+アドレスに結び付いている)。
 
 ### 秘密 (SSH 鍵、API キー、トークン)
 

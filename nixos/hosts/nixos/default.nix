@@ -5,7 +5,6 @@
     ../../modules
     ./hardware-configuration.nix
     ./performance.nix
-    ../../modules/remote-desktop.nix
     ./homeserver.nix
   ];
 

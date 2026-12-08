@@ -102,6 +102,15 @@ let
   '';
 in
 {
+  # どの機体でも既定で有効 (modules/default.nix が import する)。受け側にしない機体は
+  # hosts/<名前>/default.nix に `my.remoteDesktop.enable = false;` と書く。
+  options.my.remoteDesktop.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "リモートデスクトップの受け側 (wayvnc、Sunshine、SDDM から Hyprland への自動ログイン)。";
+  };
+
+  config = lib.mkIf config.my.remoteDesktop.enable {
   # 配信・自動ログインはどれもHyprlandセッションが前提。
   assertions = [
     {
@@ -184,4 +193,5 @@ in
     iptables -A nixos-fw -p tcp -s ${lan} -m multiport --dports 47984,47989,48010 -j nixos-fw-accept
     iptables -A nixos-fw -p udp -s ${lan} -m multiport --dports 47998:48000,48002,48010 -j nixos-fw-accept
   '';
+  };
 }

@@ -10,10 +10,6 @@
     ../../modules
     ./hardware-configuration.nix
 
-    # オプトイン: このPCをリモートデスクトップの受け側にする
-    # (wayvnc + Sunshine + SDDMからHyprlandへの自動ログイン)。
-    # Sunshineは vaapi + /dev/dri/renderD128 前提なので、GPU構成が違えば調整する。
-    # ../../modules/remote-desktop.nix
   ];
 
   networking.hostName = "@HOSTNAME@";
@@ -31,14 +27,11 @@
 
   # Tailscale SSHは共通で有効。初回だけ `sudo tailscale up` でログインする。
 
-  # 自宅LANにサービスを公開する場合だけ指定する(remote-desktop.nix などが使う)。
-  # my.lanSubnet = "192.168.11.0/24";
-
-  # JISキーボードを繋ぐ場合だけ指定する(`sudo keyd monitor` で確認)。
-  # my.jisKeyboardIds = [ "xxxx:xxxx:xxxxxxxx" ];
-
-  # 高解像度モニターでSteamのUIが小さい場合だけ指定する。
-  # my.steamDesktopScaling = "1.5";
+  # リモートデスクトップの受け側 (wayvnc + Sunshine + Hyprlandへの自動ログイン)、自宅LANの
+  # 範囲、JISキーボードのID、SteamのUI倍率も既定で入る (modules/defaults.nix)。
+  # この機体で変えるものだけを書く:
+  # my.remoteDesktop.enable = false;
+  # my.steamDesktopScaling = null;
 
   # インストールに使ったNixOSのバージョン(生成された configuration.nix の値)。
   system.stateVersion = "@STATE_VERSION@";
