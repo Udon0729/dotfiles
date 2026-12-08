@@ -70,25 +70,6 @@ in
     };
   };
 
-  # ---------------------------------------------------------------------------
-  # User
-  # mutableUsersの既定値はtrueなので、現在のパスワードは維持される。
-  # ---------------------------------------------------------------------------
-
-  users.users.munaoka = {
-    isNormalUser = true;
-    description = "munaoka";
-
-    extraGroups = [
-      "wheel"
-      "networkmanager"
-      "video"
-      "audio"
-      "input"
-      "i2c"
-    ];
-  };
-
   # DDC/CI access to external monitors over I2C.
   hardware.i2c = {
     enable = true;

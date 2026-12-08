@@ -68,7 +68,7 @@ in
 
   # 監視スクリプトの状態置き場（munaoka が書き出し、caddy が読み取る）。
   systemd.tmpfiles.rules = [
-    "d /var/lib/homeserver-monitor 0755 munaoka users -"
+    "d /var/lib/homeserver-monitor 0755 ${config.my.user.name} users -"
   ];
 
   # リモート計算サーバー（freccia/thalys/lyria/kanolab）は変更せず read-only SSH で 5 分おきに監視。

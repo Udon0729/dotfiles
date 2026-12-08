@@ -1,37 +1,102 @@
 # dotfiles
 
 NixOS のシステム構成とユーザーのデスクトップ設定をまとめたリポジトリ。
-ホスト: `nixos` (AMD, systemd-boot, stateVersion 26.05, 4K@120Hz + 1024x600)。
+
+## 新しい PC に引き継ぐ (1コマンド)
+
+NixOS を UEFI でインストールしてログインした PC の上で、次を実行する:
+
+```sh
+nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/dotfiles && ~/dotfiles/install.sh'
+```
+
+途中で求められるのは 2 つのサインインだけ: GitHub (このリポジトリが private の
+ため) と 1Password (秘密の復号鍵を取り出すため)。終わったら再起動し、ログイン
+画面のセッション選択で Hyprland を選ぶ。
+
+ホスト名とユーザー名は、その PC のものがそのまま使われる。事前にリポジトリへ
+書き足すものは無い。`install.sh` が行うこと (途中で止まっても再実行できる):
+
+1. `nixos/hosts/<ホスト名>/` を作る: ひな形に、その PC のホスト名、実行した
+   ユーザー、リポジトリの置き場所、インストール時のバージョンを書き込み、
+   ハードウェア設定をその場で生成する
+2. 秘密の復号鍵を 1Password から取り出して置く
+3. `nixos-rebuild switch`: システム、ホームからこのリポジトリへのリンク
+   (Home Manager)、秘密の配置 (sops-nix) が一度に行われる
+
+- 別のホスト名にする: `~/dotfiles/install.sh <ホスト名>` (インストーラー既定の
+  `nixos` のままで、同名の別の機体が既に登録されている場合など)
+- ビルドだけ試す: `~/dotfiles/install.sh --build-only` (何も反映しない)
+
+残る手作業:
+
+- Tailscale: `sudo tailscale up` (初回だけブラウザでログイン)
+- 壁紙と qylock のテーマ: `./fetch-assets.sh <持っている PC>` (下記)
+- 作られたホスト定義のコミットと push
+- モニター配置: nwg-displays で配置する (下の「機体ごとのファイル」)
+- 機体間でコピーできないログイン: Claude Code、Codex、wrangler、Antigravity、
+  Zed、ブラウザ (下の「秘密」を参照)
+
+### 構成を変えたあとの再適用
+
+```sh
+nixos-rebuild switch --flake ~/dotfiles/nixos --sudo   # ホスト名で構成が選ばれる
+```
+
+`config/` などの中身を書き換えただけなら不要 (リンクなのでそのまま反映される)。
+必要なのは `nixos/` を変えたときと、`config/` `home/` `share/` の直下に
+ディレクトリやファイルを足したとき。
+
+### 通しテスト
+
+```sh
+tests/e2e/run.sh                                   # 既定の名前の空の VM で
+tests/e2e/run.sh --user <ユーザー名> --host <ホスト名>  # 別の名前で
+```
+
+空の NixOS の VM (QEMU) で上の 1 コマンドを実行し、再起動後に
+`tests/e2e/CRITERIA.md` の基準を検査する。VM に入る秘密はすべてダミーで、
+この PC のシステムとホームには何も反映しない。
 
 ## レイアウト
 
-| パス | 実体 | 管理対象 |
+| パス | 実体 | 内容 |
 |---|---|---|
-| `nixos/` | `/etc/nixos` のコピー | flake (下の「NixOS 構成」を参照) |
-| `config/<名前>/` | `~/.config/<名前>` | Hyprland (Lua + Quickshell)、kitty、ghostty、fcitx5、GTK/Qt テーマ、EasyEffects、touhou-theme、tmux、zed など。一覧は `targets.sh` の `CONFIG_DIRS` |
-| `home/` | `~/` | `.bashrc`、`.profile`、`.gtkrc-2.0`、`.config/starship.toml`、`.local/bin` のスクリプト (`HOME_FILES`) |
-| `machines/<ホスト名>/config/` | `~/.config` の一部 | 機体ごとのモニター配置など (`HOST_FILES`)。ホスト間で共有しない |
-| `share/` | `~/.local/share` の一部 | Ukishima シェル (固定した上流 + ローカル変更)、qylock のラッパーとテーマ一覧、アイコン、GTK テーマ (`SHARE_DIRS`) |
-| `state/` | `~/.local/state` の一部 | セッションの初期状態 (Ukishima の設定、選択中の壁紙とテーマ)。無い場合だけ配置 (`STATE_FILES`) |
-| `targets.sh` | — | 各スクリプトが共有する管理対象の定義 |
-| `setup.sh` | — | 新しい PC を一括でセットアップする |
+| `nixos/` | flake | システム構成 (下の「NixOS 構成」) |
+| `config/<名前>/` | `~/.config/<名前>` からのリンク先 | Hyprland (Lua + Quickshell)、kitty、ghostty、fcitx5、GTK テーマ、EasyEffects、touhou-theme、tmux、zed など |
+| `home/` | `~/` の各ファイルからのリンク先 | `.bashrc`、`.profile`、`.gtkrc-2.0`、`.config/starship.toml`、`.local/bin` のスクリプト |
+| `share/` | `~/.local/share` の一部からのリンク先 | Ukishima シェル (固定した上流 + ローカル変更)、qylock のラッパーとテーマ一覧、アイコン |
+| `state/` | `~/.local/state` の一部 | セッションの初期状態 (Ukishima の設定、選択中の壁紙とテーマ)。無い場合だけコピーする。`@HOME@` はホームに置き換わる |
+| `machines/<ホスト名>/config/` | `~/.config` の一部 | 機体ごとのモニター配置など。ホスト間で共有しない |
+| `install.sh` | — | この PC に引き継ぐ (上記) |
+| `secrets.sh` | — | 暗号化した秘密と復号鍵の操作 |
 | `fetch-assets.sh` | — | 壁紙など git に入れない大きなファイルを取得する |
+| `tests/e2e/` | — | 通しテスト |
+
+何をどこへリンクするかの一覧は無い。`nixos/modules/home.nix` がリポジトリの
+中身から決める: `config/` の各ディレクトリ、`home/` の各ファイル、`share/` の
+各ディレクトリ (`icons` `quickshell` `themes` はその中身ごと)。
 
 ## NixOS 構成
 
 | パス | 内容 |
 |---|---|
-| `nixos/flake.nix` | 入力のピン留めとホスト一覧 (`hosts = [ ... ]`) |
+| `nixos/flake.nix` | 入力のピン留め。`hosts/` の下のディレクトリがそのままホストになる |
 | `nixos/modules/` | 全ホスト共通のデスクトップ構成。`default.nix` が共通セットを import する |
+| `nixos/modules/user.nix` | ユーザー名とリポジトリの置き場所 (`my.user.name`、`my.dotfiles.path`)。ほかのモジュールはここから引く |
+| `nixos/modules/home.nix` | ユーザー設定: ホームからこのリポジトリへのリンク (Home Manager) |
+| `nixos/modules/secrets.nix` | 秘密の配置 (sops-nix) |
 | `nixos/modules/sessions.nix` | セッション (Plasma / Hyprland) と Hyprland のシェルの選択肢 (`my.sessions.*`) |
-| `nixos/modules/remote-desktop.nix` | オプトイン: Tailscale SSH、wayvnc、Sunshine、Hyprland 自動ログイン |
-| `nixos/hosts/nixos/` | この PC 固有: ハードウェア、性能調整、ホームサーバー、JIS キーボード ID、Steam 倍率 |
-| `nixos/hosts/_template/` | 新しいホストのひな形 (デスクトップのみ) |
+| `nixos/modules/remote-desktop.nix` | オプトイン: wayvnc、Sunshine、Hyprland 自動ログイン |
+| `nixos/hosts/<ホスト名>/` | その PC 固有: ハードウェア、ユーザー名、選んだセッション、オプトインのモジュール |
+| `nixos/hosts/_template/` | 新しいホストのひな形 (デスクトップのみ)。`install.sh` が使う |
 
-機体ごとに変わる値はホスト側で指定する:
+機体ごとに変わる値はホスト側 (`nixos/hosts/<ホスト名>/default.nix`) だけに書く:
 
+- `my.user.name`、`my.dotfiles.path` — ユーザー名と、このリポジトリの置き場所
 - `my.jisKeyboardIds` — JIS として扱うキーボードの keyd ID。空なら keyd は無効
 - `my.steamDesktopScaling` — Steam の UI 倍率。未指定なら素の Steam
+- `my.lanSubnet` — 自宅 LAN にサービスを公開する場合の範囲
 
 セッションと Hyprland のシェルもホストごとに選ぶ (`nixos/modules/sessions.nix`)。
 既定はすべて無効で、有効にしたものの専用パッケージとサービスだけが入る:
@@ -47,119 +112,129 @@ my.sessions = {
 };
 ```
 
-ひな形は Hyprland + capsule だけ、`nixos` は Plasma と Hyprland
-(capsule、ilyamiro、meridian) を有効にしている。`remote-desktop.nix` は Hyprland が前提。
+ひな形は Hyprland + capsule だけを有効にしている。
 
-### 新しいPCを追加する (1コマンド)
+### 秘密 (SSH 鍵、API キー、トークン)
 
-前提: 新しい PC に NixOS を UEFI でインストールし、ユーザー `munaoka` でログイン
-していること。その PC 上で次を実行する:
+秘密は age で暗号化して git に入れてある (sops-nix)。システムを有効化すると
+復号され、ユーザーのホームに配置される。Tailscale も他の PC も要らない。
+
+| 名前 | 配置先 | 備考 |
+|---|---|---|
+| `ssh_id_ed25519`、`ssh_id_ed25519_pub` | `~/.ssh/id_ed25519`、`.pub` | |
+| `ssh_config` | `~/.ssh/config` | |
+| `ssh_known_hosts` | `~/.ssh/known_hosts` | 無い場合だけコピー (ssh が追記するため) |
+| `weather_env` | `~/.config/hypr/scripts/quickshell/calendar/.env` | 天気ウィジェットの API キー。`~/.config/hypr` は作業コピーへのリンクなので、実体は作業コピー側に置かれる (`.gitignore` 済み) |
+| `github_token` | `/run/secrets/github_token` | `install.sh` が `gh auth login --with-token` で登録 |
+
+一覧と配置先の定義は `nixos/secrets/manifest.nix` だけにある。配置先は
+`/run/secrets/<名前>` へのリンクで、所有者はログインユーザー、モードは 0600。同じ場所に
+別の中身のファイルが既にあった場合は `<名前>.pre-sops` として残る。
+
+復号に使う age の秘密鍵はリポジトリには無く、1Password にある
+(既定: vault `Private`、アイテム `dotfiles-sops-age-key`、フィールド `password`。
+`targets.sh` の `SOPS_OP_*` で変更する)。各 PC には `/var/lib/sops-nix/key.txt`
+として root だけが読める形で置く。
 
 ```sh
-nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/dotfiles && ~/dotfiles/setup.sh <ホスト名>'
+./secrets.sh unlock            # 1Password から鍵を取り出して置く (install.sh が実行する)
+./secrets.sh unlock <ファイル>  # 1Password を使わず、鍵のファイルから置く
+./secrets.sh list              # 秘密の名前と配置先
+./secrets.sh check             # 復号して、この PC のファイルと照合する
+./secrets.sh capture           # この PC のファイルから secrets.yaml を作り直す
+./secrets.sh register <ファイル> # 鍵を 1Password に保存する (最初の1回)
 ```
 
-`setup.sh <ホスト名>` が順に行うこと (途中で止まっても再実行できる):
+秘密を足す・更新する: `manifest.nix` に1行足し (更新だけなら不要)、その秘密を
+持っている PC で `./secrets.sh capture` → コミット。暗号化は公開鍵だけで行うので
+鍵は要らない。1Password CLI (`op`) は必要なときだけ nixpkgs から取得する。
 
-1. `nixos/hosts/<ホスト名>/` をひな形とその PC のハードウェア設定から作る
-2. システムをビルドして切り替え、`/etc/nixos` にも反映する
-3. Tailscale に参加する (初回はブラウザでログイン)
-4. ユーザーセッションを反映する: `~/.config`、ホームのファイル、Ukishima シェル、
-   qylock、アイコン、セッションの初期状態 (壁紙やテーマの選択)
-5. 壁紙、qylock のテーマ、SSH 鍵と設定、天気ウィジェットの API キーを
-   `nixos` から Tailscale SSH 経由で取得する
+入れていないもの:
 
-終わったら再起動し、ログイン画面のセッション選択で Hyprland を選ぶ。
+- Claude Code、Codex、wrangler のログイン。OAuth のリフレッシュトークンは使う
+  たびに更新され、コピーすると片方の PC が無効になるので、PC ごとにログインする
+- keyring にあるもの (Antigravity、Zed の GitHub アカウント、ブラウザ)。
+  ログインパスワードで暗号化されているので、PC ごとにログインする
+- Tailscale。初回だけ `sudo tailscale up` でログインする
 
-残る手作業:
+### git に入れないもの (壁紙、qylock のテーマ)
 
-- モニター配置: nwg-displays で配置してから `./sync.sh` → コミット
-  (`machines/<ホスト名>/` に保存される)
-- 新しいホストのコミットと push
-
-`./setup.sh <ホスト名> --build-only` は、ホスト定義の作成とビルドだけを行い、
-システムには何も反映しない。
-
-### git に入れないもの (壁紙、qylock のテーマ、SSH 鍵、API キー)
-
-大きなアセット (`targets.sh` の `ASSET_DIRS`) と秘密のファイル (`SECRET_FILES`:
-`~/.ssh` の鍵と config、天気ウィジェットの `.env`) は git には入れず、持っている
-PC から rsync で直接運ぶ (取得元は `ASSET_HOST`)。秘密のファイルは手元に無い
-場合だけコピーし、既にある鍵は置き換えない。
+大きなアセット (`targets.sh` の `ASSET_DIRS`) は git には入れず、持っている PC から
+rsync で直接運ぶ。
 
 ```sh
-./fetch-assets.sh              # nixos から Tailscale SSH 経由で取得
-./fetch-assets.sh -n           # 何がコピーされるかだけ表示
+./fetch-assets.sh <ホスト名>    # その PC から SSH (Tailscale SSH) 経由で取得
+./fetch-assets.sh -n <ホスト名> # 何がコピーされるかだけ表示
 ./fetch-assets.sh /mnt/backup  # マウントしたホームディレクトリのコピーから
 ```
 
 再実行しても差分だけが転送され、手元のファイルは消えない。取得元に届かない
 場合、qylock のテーマは上流リポジトリの固定コミットから取得する。
 
-## セッション構成
-
-- **Plasma 6**: 常設の退避先。SDDM(X11) の既定セッション
-- **Hyprland 0.55.4**: Lua 設定、hyprspace パッチ済み。`shell_profile.lua` がプロファイルを選択 (現在 `ilyamiro`)
-
 ## 使い方
 
-### ライブ設定を取り込み直す (GUI で弄った後)
+### ライスを書き換える
 
-```sh
-./sync.sh   # その後 git add / commit
-```
+`~/.config/hypr` などはこのリポジトリの作業コピーへのリンクなので、どちらで
+編集しても同じファイルで、保存した時点で反映される。GUI (EasyEffects、fcitx5
+など) が書き換えた結果も作業コピーに現れる。残したい変更は `git diff` で確認して
+コミットする。
 
 ### 別の rice・設定を試す (ブランチ運用)
 
 - `main` = 今動いている構成。ブランチを切って試行し、戻すときは `main`
-- 重要: 実体はライブ側 (`~/.config/hypr` 等)。ブランチを切ったら
-  `./deploy.sh` で反映する
-- `deploy.sh` は上書き前に `~/.local/state/dotfiles-snapshots/` へ
-  自動スナップショットするため、いつでも `restore` で戻せる
+- ブランチを切り替えると、リンク先の中身がそのまま入れ替わる
+  (セッションの再起動で確認)。`config/` の直下にディレクトリが増減する
+  ブランチでは、切り替えたあとに再適用する (上の「構成を変えたあとの再適用」)
 
 ```sh
 git switch -c rice/hypr-next       # 実験開始
-# ... 編集、./sync.sh、コミット ...
-./deploy.sh hypr                   # ライブへ反映 (セッション再起動で確認)
-git switch main && ./deploy.sh     # 気に入らなければ丸ごと戻す
-```
-
-対象の絞り込み: `./deploy.sh hypr kitty`、`./deploy.sh nixos` (sudo。引数なしの
-deploy には含まれない)。
-
-モニター配置など機体ごとのファイル (monitors.lua など) は `machines/<ホスト名>/` に分けてあり、ディレクトリ単位の
-deploy では触らない。`./deploy.sh host` はライブ側にファイルが無いときだけ
-配置し、`--force host` で上書きする。保存済みのファイルが無い新しい機体では、
-セッションが起動できるよう空のファイルを作る。
-
-ロールバック:
-
-```sh
-./deploy.sh restore ~/.local/state/dotfiles-snapshots/<名前> [対象...]
+# ... 編集、コミット ...
+git switch main                    # 気に入らなければ丸ごと戻す
 ```
 
 ### Hyprland プロファイル切替 (ブランチ不要、ツリー内)
 
-ilyamiro / meridian は同じツリー内のプロファイルで、
-`shell_profile.lua` の 1 行で選択される:
+capsule / ilyamiro / meridian は同じツリー内のプロファイルで、
+`config/hypr/shell_profile.lua` が選ぶ。切替は `hypr-shell-profile <名前>`
+(`home/.local/bin/`)。
+
+### 機体ごとのファイル (モニター配置)
+
+`hypr/monitors.lua` など nwg-displays が書くファイルは機体ごとに違うので、
+`machines/<ホスト名>/config/` に置く。`config/hypr/` の同名のファイルは追跡せず、
+適用のときに `machines/<ホスト名>/` へのリンクになる。保存したものが無い新しい
+機体では、セッションが起動できるよう空の `monitors.lua` が作られる。その機体の
+配置を残すには:
 
 ```sh
-./switch-profile.sh            # 現在値と一覧
-./switch-profile.sh meridian   # 切替 + deploy (セッション再起動で適用)
+mkdir -p machines/$(hostname)/config/hypr
+mv config/hypr/monitors.* config/hypr/workspaces.conf machines/$(hostname)/config/hypr/
+git add machines && nixos-rebuild switch --flake ~/dotfiles/nixos --sudo
 ```
 
-### システム再構築 (nixos/ を変更した場合)
+### 今の PC をこの方式へ移す (1回だけ)
+
+rsync でコピーしていた頃の PC では、`~/.config/hypr` などが実ディレクトリとして
+残っている。最初の適用のとき、Home Manager はそれらを消さずに `<名前>.pre-hm`
+へ退避してからリンクを張る。退避されたものには、追跡していない実行時の生成物
+(`generated/`、選択中の壁紙へのリンク、qylock のテーマなど) も含まれるので、
+作業コピーに無いファイルだけを戻す:
 
 ```sh
-./deploy.sh nixos              # /etc/nixos へ反映
-sudo nixos-rebuild switch --flake /etc/nixos   # ホスト名で構成が選ばれる
+for old in ~/.config/*.pre-hm ~/.local/share/*.pre-hm ~/.local/share/*/*.pre-hm; do
+  [ -d "$old" ] && cp -an "$old/." "${old%.pre-hm}/"   # 既にあるファイルは上書きしない
+done
+git -C ~/dotfiles status   # 追跡外で増えたものを確認
 ```
+
+問題が無いことを確かめたら `.pre-hm` を消す。
 
 ## 方針
 
-- ライブ側 (`/etc/nixos`, `~/.config`) が一次。`sync.sh` で repo へ取り込んでからコミットする。
-  `sync.sh` はライブ側の鏡像を作る (ライブで消したファイルは repo からも消える)
-- `main` はこの PC で動いている構成。試作中の rice はブランチに置く (例: `rice/horizon`)
+- 作業コピーが一次。ホームはそこへのリンクで、コピーは作らない
+- `main` は動いている構成。試作中の rice はブランチに置く (例: `rice/horizon`)
+- ユーザー名、ホスト名、ホームのパスは共通部分に書かない。機体ごとの値は
+  `nixos/hosts/<ホスト名>/` と `machines/<ホスト名>/` だけに置く
 - `*backup*` / `*.bak` は git の履歴で代替するため追跡しない
-- 生成物 (monitors.lua など) は nwg-displays が書き換えるため、`machines/<ホスト名>/` に置く。コミット前に diff を確認する
-- `.env` などの秘密情報は追跡しない (`sync.sh` / `deploy.sh` も触らない)
+- `.env` などの秘密は平文では追跡しない。引き継ぐものは `nixos/secrets/` に暗号化して入れる

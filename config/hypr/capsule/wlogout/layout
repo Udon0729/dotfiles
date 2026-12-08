@@ -24,7 +24,7 @@
 }
 {
   "label": "lock",
-  "action": "/home/munaoka/.config/hypr/capsule/scripts/lock",
+  "action": "sh -c 'exec $HOME/.config/hypr/capsule/scripts/lock'",
   "text": "Lock",
   "keybind": "l"
 }

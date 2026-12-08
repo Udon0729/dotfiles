@@ -11,6 +11,10 @@
 
   networking.hostName = "nixos";
 
+  # このPCのユーザーと、このリポジトリの置き場所 (modules/user.nix)。
+  my.user.name = "munaoka";
+  my.dotfiles.path = "/home/munaoka/dotfiles";
+
   # セッション: Plasma(SDDMの既定・退避先)と Hyprland。
   # Hyprlandのシェルは capsule(Ukishima) を常用し、ilyamiro と Meridian も切り替えて使う。
   my.sessions = {

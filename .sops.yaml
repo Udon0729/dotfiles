@@ -1,0 +1,5 @@
+# Who can decrypt nixos/secrets/*.yaml: one age key, kept in 1Password
+# (see targets.sh) and installed on each machine by ./secrets.sh unlock.
+creation_rules:
+  - path_regex: ^nixos/secrets/.*\.yaml$
+    age: age1mgzpv3el4m8exd48rq7r6plc74mdg90emxv30q5afxhltgesjdfqgh4jdx

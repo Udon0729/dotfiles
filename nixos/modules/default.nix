@@ -4,6 +4,8 @@
 # (ilyamiro-shell / horizon-shell / qylock は選んだシェルの分だけ有効になる)。
 {
   imports = [
+    ./user.nix
+    ./home.nix
     ./desktop.nix
     ./sessions.nix
     ./lan.nix

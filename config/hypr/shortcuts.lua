@@ -5,7 +5,7 @@
 -- Super+/ remains available in every Hyprland session.
 
 local shortcutScript =
-    "/home/munaoka/.config/hypr/scripts/show-shortcuts"
+    os.getenv("HOME") .. "/.config/hypr/scripts/show-shortcuts"
 
 hl.bind(
     "SUPER + slash",

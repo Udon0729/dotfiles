@@ -160,22 +160,22 @@ hl.bind(
 )
 hl.bind(
     "XF86AudioPlay",
-    hl.dsp.exec_cmd("/home/munaoka/.config/hypr/scripts/quickshell/music/player_control.sh play-pause"),
+    hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/quickshell/music/player_control.sh play-pause"),
     { locked = true }
 )
 hl.bind(
     "XF86AudioPause",
-    hl.dsp.exec_cmd("/home/munaoka/.config/hypr/scripts/quickshell/music/player_control.sh play-pause"),
+    hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/quickshell/music/player_control.sh play-pause"),
     { locked = true }
 )
 hl.bind(
     "XF86AudioNext",
-    hl.dsp.exec_cmd("/home/munaoka/.config/hypr/scripts/quickshell/music/player_control.sh next"),
+    hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/quickshell/music/player_control.sh next"),
     { locked = true }
 )
 hl.bind(
     "XF86AudioPrev",
-    hl.dsp.exec_cmd("/home/munaoka/.config/hypr/scripts/quickshell/music/player_control.sh previous"),
+    hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/quickshell/music/player_control.sh previous"),
     { locked = true }
 )
 

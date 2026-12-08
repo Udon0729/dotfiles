@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# install.sh — hand this configuration over to the machine it is run on.
+#
+# Usage:
+#   ./install.sh                 # this machine, under its current host name
+#   ./install.sh <hostname>      # give the machine this host name instead
+#   ./install.sh --build-only    # define the host and build it, change nothing else
+#
+# The machine is taken as it is: the host name it has, the user running
+# this, and the place this repository was cloned to. Nothing has to be
+# written into the repository beforehand.
+#
+#   1. nixos/hosts/<hostname>/ is created from the template with those
+#      three values and this machine's hardware configuration
+#   2. the key that decrypts nixos/secrets/ is fetched from 1Password (one
+#      sign-in) and installed for root
+#   3. nixos-rebuild switch: the system, the links from the home directory
+#      into this repository (Home Manager), and the secrets (sops-nix)
+#
+# Re-running is safe: a host that is already defined is only rebuilt.
+set -euo pipefail
+cd "$(dirname "$0")"
+REPO="$(pwd -P)"
+
+NAME=""
+BUILD_ONLY=0
+for arg in "$@"; do
+  case "$arg" in
+    --build-only) BUILD_ONLY=1 ;;
+    -*) echo "unknown option: $arg" >&2; exit 1 ;;
+    *) NAME="$arg" ;;
+  esac
+done
+
+say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+die() { echo "install: $*" >&2; exit 1; }
+
+[ -e /etc/NIXOS ] || die "this is not NixOS"
+[ "$(id -u)" != 0 ] || die "run as your user, not root (sudo is used where needed)"
+[ -d /sys/firmware/efi ] || die "the shared configuration boots with systemd-boot and needs UEFI"
+command -v git >/dev/null || die "git is needed: run inside 'nix-shell -p git'"
+
+ME="$(id -un)"
+[ -n "$NAME" ] || NAME="$(hostname)"
+[[ "$NAME" =~ ^[a-z][a-z0-9-]*$ ]] || die "host name '$NAME' must be lowercase letters, digits and '-':
+       pass another one: $0 <hostname>"
+[ "$NAME" != _template ] || die "pick a real host name"
+
+export NIX_CONFIG="experimental-features = nix-command flakes"
+if command -v gh >/dev/null && token="$(gh auth token 2>/dev/null)"; then
+  NIX_CONFIG+=$'\n'"access-tokens = github.com=$token"
+fi
+
+HOST="nixos/hosts/$NAME"
+root_uuid="$(findmnt -no UUID /)"
+
+# --- 1. host definition ------------------------------------------------------
+if [ -d "$HOST" ]; then
+  say "host '$NAME' is already defined"
+  grep -q "$root_uuid" "$HOST/hardware-configuration.nix" || die \
+    "$HOST describes a different machine (its disks are not this one's).
+       Give this PC another name: $0 <hostname>"
+  grep -q "my.user.name = \"$ME\";" "$HOST/default.nix" || die \
+    "$HOST is set up for another user (see my.user.name in $HOST/default.nix), you are '$ME'"
+  grep -q "my.dotfiles.path = \"$REPO\";" "$HOST/default.nix" || die \
+    "$HOST expects this repository somewhere else (see my.dotfiles.path in $HOST/default.nix), it is at $REPO"
+else
+  say "defining host '$NAME' for user '$ME' from the template"
+  mkdir "$HOST"
+  sudo nixos-generate-config --show-hardware-config > "$HOST/hardware-configuration.nix"
+
+  # stateVersion records the release this machine was installed with.
+  state="$(sed -n 's/^[[:space:]]*system\.stateVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
+    /etc/nixos/configuration.nix 2>/dev/null | head -1 || true)"
+  [ -n "$state" ] || state="$(nixos-version | cut -d. -f1,2)"
+
+  text="$(cat nixos/hosts/_template/default.nix)"
+  text="${text//@HOSTNAME@/$NAME}"
+  text="${text//@USER@/$ME}"
+  text="${text//@DOTFILES@/$REPO}"
+  text="${text//@STATE_VERSION@/$state}"
+  printf '%s\n' "$text" > "$HOST/default.nix"
+  echo "created $HOST (user $ME, stateVersion $state)"
+fi
+git add -A "$HOST" # flakes only see files git knows about
+
+if [ "$BUILD_ONLY" = 1 ]; then
+  say "building the system"
+  nixos-rebuild build --flake "$REPO/nixos#$NAME"
+  say "build only: nothing was activated"
+  exit 0
+fi
+
+# --- 2. secrets key ----------------------------------------------------------
+# The system decrypts nixos/secrets/ when it is activated, so the key has to
+# be in place before the switch.
+say "key for the encrypted secrets (1Password)"
+./secrets.sh unlock || die "the secrets key is not installed.
+       Re-run $0, or install the key by hand: ./secrets.sh unlock <key-file>"
+
+# --- 3. system, home links, secrets -----------------------------------------
+say "building and switching to the system (this can take a while the first time)"
+nixos-rebuild switch --flake "$REPO/nixos#$NAME" --sudo
+export PATH="/run/current-system/sw/bin:/run/wrappers/bin:$PATH"
+
+# Home Manager links the home directory in a system service.
+if ! systemctl is-active -q "home-manager-$ME.service"; then
+  systemctl status --no-pager "home-manager-$ME.service" | tail -20 >&2 || true
+  die "the links into the home directory were not made (home-manager-$ME.service)"
+fi
+
+# The GitHub token is decrypted to /run/secrets; gh keeps its own copy.
+if ! gh auth status >/dev/null 2>&1 && [ -r /run/secrets/github_token ]; then
+  gh auth login --hostname github.com --git-protocol https --with-token \
+      < /run/secrets/github_token && gh auth setup-git &&
+    echo "signed in to GitHub (gh)" || echo "gh sign-in failed; run 'gh auth login' later"
+fi
+
+say "done"
+cat <<MSG
+Reboot, then pick "Hyprland" in the session menu on the login screen
+(SDDM remembers the choice).
+
+Still by hand:
+  - join the tailnet:  sudo tailscale up
+  - wallpapers and lock screen themes (too large for git):
+      ./fetch-assets.sh <a machine or directory that has them>
+  - commit and push the new host:  git add -A && git commit && git push
+MSG
