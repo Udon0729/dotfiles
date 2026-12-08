@@ -451,14 +451,14 @@ l2() {
   return 1
 }
 l4() {
-  local link="$H/.config/hypr/capsule/current-wallpaper" want how="made when the session started" target
+  local link="$H/.local/state/hyprland-capsule/current-wallpaper" want how="made when the session started" target
   want=$(sed "s|@HOME@|$H|" "$S/repo/state/hyprland-capsule/wallpaper")
   if [ ! -L "$link" ]; then
     how="made by set-wallpaper --restore, run by this check"
     ushell "'$H/.config/hypr/capsule/scripts/set-wallpaper' --restore" > "$R/l4.log" 2>&1 ||
       { echo "set-wallpaper --restore failed: $(tail -2 "$R/l4.log")"; return 1; }
   fi
-  target=$(readlink "$link" 2> /dev/null) || { echo "no ~/.config/hypr/capsule/current-wallpaper"; return 1; }
+  target=$(readlink "$link" 2> /dev/null) || { echo "no ~/.local/state/hyprland-capsule/current-wallpaper"; return 1; }
   asuser test -f "$target" || { echo "current-wallpaper points to $target, which does not exist"; return 1; }
   [ "$target" = "$want" ] || { echo "current-wallpaper points to $target, the initial state says $want"; return 1; }
   echo "current-wallpaper -> ${target#"$H"/} ($how)"

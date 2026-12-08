@@ -206,6 +206,51 @@ vm_command() { # <user> <command>
   return "$(cat "$RESULTS/command.exit")"
 }
 
+write_env() {
+  cat > "$SHARE/env" <<ENV
+E2E_HOST=$(printf %q "$E2E_HOST")
+E2E_USER=$(printf %q "$E2E_USER")
+E2E_REPO_IN_VM=$(printf %q "$E2E_REPO_IN_VM")
+E2E_UPDATE_CMD=$(printf %q "$E2E_UPDATE_CMD")
+E2E_KEY_FILES=$(printf %q "$E2E_KEY_FILES")
+ENV
+}
+# Boot the machine and have it run a script from guest/ as root. The unit
+# reaches the booted system as systemd credentials in the SMBIOS tables, so
+# the configuration under test is not modified for it.
+vm_boot_script() { # <script in guest/>
+  local unit dropin
+  unit='[Unit]
+Description=Handover test: '"$1"'
+[Service]
+Type=simple
+ExecStart=/run/current-system/sw/bin/bash -c "PATH=/run/current-system/sw/bin; modprobe 9pnet_virtio; mkdir -p /run/e2e; mountpoint -q /run/e2e || mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 e2e /run/e2e; exec bash /run/e2e/guest/'"$1"'"
+'
+  dropin='[Unit]
+Wants=e2e-check.service
+'
+  vm_start \
+    -smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.e2e-check.service=$(printf %s "$unit" | base64 -w0)" \
+    -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target=$(printf %s "$dropin" | base64 -w0)"
+}
+# Run a command as the user on a machine that was already handed over: it
+# has no sshd any more, so the machine is restarted and runs the command
+# itself (guest/step.sh), then powers off.
+vm_boot_command() { # <command>
+  local deadline
+  vm_stop
+  write_env
+  printf '%s\n' "$1" > "$SHARE/guest/command.sh"
+  rm -f "$RESULTS/command.exit" "$RESULTS/command.out" "$RESULTS/step.done"
+  vm_boot_script step.sh
+  deadline=$(($(date +%s) + COMMAND_TIMEOUT + 600))
+  while [ ! -e "$RESULTS/step.done" ] && vm_running && [ "$(date +%s)" -lt "$deadline" ]; do sleep 10; done
+  vm_stop
+  cat "$RESULTS/command.out" 2> /dev/null
+  [ -e "$RESULTS/command.exit" ] || { echo "the machine did not finish the command (see step.log, serial.log)"; return 124; }
+  return "$(cat "$RESULTS/command.exit")"
+}
+
 say "booting the empty machine"
 qemu-img create -q -f qcow2 -b "$IMAGE" -F qcow2 "$WORK/disk.qcow2" "$DISK_SIZE"
 install -m 644 "$OVMF/OVMF_VARS.fd" "$WORK/vars.fd"
@@ -234,8 +279,9 @@ else
 fi
 if [ -s "$RESULTS/m1.tsv" ]; then cat "$RESULTS/m1.tsv" >> "$RESULTS/harness.tsv"
 else record M1 PASS "not exercised in this run (flow '$FLOW' installs once)"; fi
-if grep -qE 'Still by hand|Not finished' "$RESULTS/command.log"; then
-  record L3 FAIL "the command's output lists work left to do: $(grep -A4 -E 'Still by hand|Not finished' "$RESULTS/command.log" | tr '\n\t' '  ' | cut -c1-300)"
+# (command.out is the last command run on the machine)
+if grep -qE 'Still by hand|Not finished' "$RESULTS/command.out"; then
+  record L3 FAIL "the command's output lists work left to do: $(grep -A4 -E 'Still by hand|Not finished' "$RESULTS/command.out" | tr '\n\t' '  ' | cut -c1-300)"
 else
   record L3 PASS "the command's output lists nothing left to do by hand"
 fi
@@ -247,28 +293,8 @@ fi
 
 say "restarting the machine for the checks"
 vm_stop
-cat > "$SHARE/env" <<ENV
-E2E_HOST=$(printf %q "$E2E_HOST")
-E2E_USER=$(printf %q "$E2E_USER")
-E2E_REPO_IN_VM=$(printf %q "$E2E_REPO_IN_VM")
-E2E_UPDATE_CMD=$(printf %q "$E2E_UPDATE_CMD")
-E2E_KEY_FILES=$(printf %q "$E2E_KEY_FILES")
-ENV
-# The check unit reaches the booted system as systemd credentials in the
-# SMBIOS tables, so the configuration under test is not modified for it.
-unit='[Unit]
-Description=Handover test: post-boot checks
-[Service]
-Type=simple
-ExecStart=/run/current-system/sw/bin/bash -c "PATH=/run/current-system/sw/bin; modprobe 9pnet_virtio; mkdir -p /run/e2e; mountpoint -q /run/e2e || mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 e2e /run/e2e; exec bash /run/e2e/guest/postboot.sh"
-'
-dropin='[Unit]
-Wants=e2e-check.service
-'
-vm_start \
-  -smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.e2e-check.service=$(printf %s "$unit" | base64 -w0)" \
-  -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target=$(printf %s "$dropin" | base64 -w0)"
-
+write_env
+vm_boot_script postboot.sh
 deadline=$(($(date +%s) + ${E2E_CHECK_TIMEOUT:-7200}))
 while [ ! -e "$RESULTS/done" ] && vm_running && [ "$(date +%s)" -lt "$deadline" ]; do sleep 10; done
 if [ ! -e "$RESULTS/done" ]; then

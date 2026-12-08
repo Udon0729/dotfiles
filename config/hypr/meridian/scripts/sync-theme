@@ -69,7 +69,10 @@ matugen image "$resolved" \
   --prefer saturation \
   --quiet
 
-ln -sfn "$resolved" "$root/current-wallpaper"
+# Runtime state: kept out of the (tracked) configuration directory.
+current_link="${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-meridian/current-wallpaper"
+mkdir -p "$(dirname "$current_link")"
+ln -sfn "$resolved" "$current_link"
 printf '%s\n' "$resolved" > "$state_file"
 
 if [ "$reload" -eq 1 ]; then

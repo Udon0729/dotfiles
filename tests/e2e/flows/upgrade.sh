@@ -4,8 +4,10 @@
 #
 #   1. the one command, with the repository as it was at OLD_REV. Its
 #      install.sh leaves the new host definition uncommitted.
-#   2. the origin moves on to the commit under test
-#   3. cd ~/dotfiles && git pull && ./install.sh
+#   2. the machine is restarted, and the origin moves on to the commit
+#      under test
+#   3. cd ~/dotfiles && git pull && ./install.sh (run by the machine itself:
+#      after the first run it has no sshd for the harness to use)
 #
 # The stand-ins and the dummy secrets are those of the flow "install".
 OLD_REV="${E2E_OLD_REV:-f99f22d}"
@@ -43,9 +45,18 @@ flow_run() {
   rm -f "$RESULTS/command.exit" "$RESULTS/command.out"
   [ "$rc" = 0 ] || { printf 'M1\tFAIL\tthe first run, at %s, ended with exit code %s\n' "$OLD_REV" "$rc" > "$RESULTS/m1.tsv"; return "$rc"; }
 
-  echo "=== 2: origin moves to the commit under test; git pull && ./install.sh"
-  vm_command "$E2E_USER" \
-    "cd ~/dotfiles && git status --short > /run/e2e/results/status-before-pull.txt && git -C ~/e2e-origin.git update-ref refs/heads/main $NEW_SHA && { git pull; echo \$? > /run/e2e/results/pull.exit; } && [ \"\$(cat /run/e2e/results/pull.exit)\" = 0 ] && PATH=/run/e2e/stubs:\$PATH DOTFILES_ASSET_SOURCE=/run/e2e/fixtures/assets ./install.sh" || rc=$?
+  echo "=== 2: restart; origin moves to the commit under test; git pull && ./install.sh"
+  # After the first run sudo asks for the password (the empty machine did
+  # not): a stand-in types the dummy password into the real sudo.
+  mkdir -p "$SHARE/stubs-sudo"
+  cat > "$SHARE/stubs-sudo/sudo" <<'S'
+#!/bin/sh
+echo e2e-dummy-password | /run/wrappers/bin/sudo -S -p '' "$@"
+S
+  chmod +x "$SHARE/stubs-sudo/sudo"
+  echo "2 回目の sudo -> ダミーのパスワードを本物の sudo に入力する代役 (1 回目の空の機体はパスワードなし)" >> "$RESULTS/stand-ins.txt"
+  vm_boot_command \
+    "~/.config/hypr/capsule/scripts/set-wallpaper --restore > /run/e2e/results/first-login.log 2>&1; cd ~/dotfiles && git status --short > /run/e2e/results/status-before-pull.txt && git -C ~/e2e-origin.git update-ref refs/heads/main $NEW_SHA && { git pull; echo \$? > /run/e2e/results/pull.exit; } && [ \"\$(cat /run/e2e/results/pull.exit)\" = 0 ] && PATH=/run/e2e/stubs-sudo:/run/e2e/stubs:\$PATH DOTFILES_ASSET_SOURCE=/run/e2e/fixtures/assets ./install.sh" || rc=$?
   pull="$(cat "$RESULTS/pull.exit" 2> /dev/null || echo none)"
   if [ "$pull" != 0 ]; then
     printf 'M1\tFAIL\tgit pull ended with exit code %s (uncommitted before the pull: %s)\n' "$pull" "$(tr '\n' ' ' < "$RESULTS/status-before-pull.txt" | cut -c1-200)" > "$RESULTS/m1.tsv"

@@ -127,6 +127,17 @@ in
           fi
         '') homeLinks}
         repo=${lib.escapeShellArg repo}
+        # 使用中の壁紙へのリンクは実行時の状態なので ~/.local/state に置く
+        # (以前は追跡している config/hypr/<シェル>/ の中にあった)。以前の場所の
+        # リンクが実在する画像を指していれば、最初の 1 回だけ引き継ぐ。
+        for shell in capsule meridian; do
+          old="$repo/config/hypr/$shell/current-wallpaper"
+          new="''${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-$shell/current-wallpaper"
+          if [ ! -L "$new" ] && [ -L "$old" ] && [ -e "$old" ] && [[ ! -v DRY_RUN ]]; then
+            mkdir -p "$(dirname "$new")"
+            ln -s "$(readlink "$old")" "$new"
+          fi
+        done
         if [ -d "$repo/config" ] && [[ ! -v DRY_RUN ]]; then
           ${lib.concatMapStrings (f: ''
             # 機体ごとのファイル: 作業コピーの config/ から machines/ へリンクする。

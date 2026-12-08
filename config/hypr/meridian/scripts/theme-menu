@@ -27,8 +27,9 @@ case "$choice" in
     exec "$root/scripts/wallpaper-menu"
     ;;
   '現在の壁紙から配色を再生成')
-    if [ -L "$root/current-wallpaper" ]; then
-      wallpaper="$(readlink -f "$root/current-wallpaper")"
+    current_link="${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-meridian/current-wallpaper"
+    if [ -L "$current_link" ]; then
+      wallpaper="$(readlink -f "$current_link")"
     else
       wallpaper="$wallpaper_root/Meridian/meridian-teal.png"
     fi

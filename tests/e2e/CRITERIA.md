@@ -163,14 +163,16 @@ Antigravity など) だけにする。
 | L1 | `claude`、`opencode`、`wrangler`、`cf` の本体は 1 コマンドの中で入る: 再起動後、どのコマンドも実行する前の時点で、`~/.local/share/claude-code-launcher/current`、`~/.local/share/opencode-launcher/current`、`~/.local/share/npm-global/bin/{wrangler,cf}` が実行可能なファイルとしてある |
 | L2 | 作られたホスト定義 (`nixos/hosts/<ホスト名>/`) は 1 コマンドがコミットして push する: 再起動後、作業コピーでその下に未コミットの変更が無く、取得元のリポジトリ (テストでは VM の中に置いた bare リポジトリ) のいずれかのブランチに同じ内容がある |
 | L3 | 1 コマンドの出力に、残った手作業の一覧 (`Still by hand`、`Not finished`) が無い |
-| L4 | 新しい機体の最初のセッションで壁紙が出る: 追跡をやめた `~/.config/hypr/capsule/current-wallpaper` が、セッション開始時に呼ばれる `set-wallpaper --restore` によって (自動ログインでセッションが起動していればその時点で、していなければ検査がこのコマンドを実行して) 作られ、`state/` の初期値が指す、実在する画像を指している |
+| L4 | 新しい機体の最初のセッションで壁紙が出る: 使用中の壁紙へのリンク `~/.local/state/hyprland-capsule/current-wallpaper` が、セッション開始時に呼ばれる `set-wallpaper --restore` によって (自動ログインでセッションが起動していればその時点で、していなければ検査がこのコマンドを実行して) 作られ、`state/` の初期値が指す、実在する画像を指している。(この項目は最初「追跡をやめた `~/.config/hypr/capsule/current-wallpaper`」と書いていた。追跡しているファイルを消すと、セッションがそのリンクを書き換え済みの機体で `git pull` が止まる (M1) ので、リンクの置き場所を状態のディレクトリへ移す方式に変え、場所の記述だけを直した。確かめる内容は同じ) |
 
 ### M. 取り直して再実行できる (4 回目の追加)
 
 流れ `upgrade`: 空の VM で、まず古い main (`f99f22d`。ひな形が `my.sessions.hyprland`
 と capsule だけを明示していた頃) の 1 コマンドを実行する。ホスト定義は当時の
-install.sh のとおり未コミットのまま残る。そのあと取得元をテスト対象のコミットへ
-進め、`git pull && ./install.sh` を実行して再起動する。
+install.sh のとおり未コミットのまま残る。機体を再起動し、その機体で一度ログイン
+した状態を模して当時の `set-wallpaper --restore` を実行する (追跡しているリンクが
+書き換わる)。そのあと取得元をテスト対象のコミットへ進め、`git pull && ./install.sh`
+を実行して再起動する。
 
 | ID | 基準 |
 |---|---|

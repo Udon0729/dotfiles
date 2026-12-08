@@ -121,6 +121,11 @@ if ! systemctl is-active -q "home-manager-$ME.service"; then
   die "the links into the home directory were not made (home-manager-$ME.service)"
 fi
 
+# The sessions used to rewrite two tracked links (the wallpaper in use); they
+# now keep that link in ~/.local/state. Put the tracked ones back as they are
+# in git, so that the working copy is clean and later pulls cannot stop on them.
+git checkout -q -- config/hypr/capsule/current-wallpaper config/hypr/meridian/current-wallpaper 2>/dev/null || true
+
 # GitHub: nothing to register. The token is one of the secrets, and gh reads
 # it from /run/secrets every time it runs (nixos/modules/github.nix), so the
 # sign-in does not depend on this session's keyring and survives the reboot.
