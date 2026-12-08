@@ -101,6 +101,7 @@ tests/e2e/run.sh --user <ユーザー名> --host <ホスト名>  # 別の名前�
 | `nixos/modules/defaults.nix` | どの機体にも引き継ぐ既定の選択 (セッションとシェル) |
 | `nixos/modules/sessions.nix` | セッション (Plasma / Hyprland) と Hyprland のシェルの選択肢 (`my.sessions.*`) |
 | `nixos/modules/agent-tools.nix` | 手で入れていた開発ツール: `claude` `opencode` のローダーと道具、Wayluse (下の「開発ツール」) |
+| `nixos/modules/meridian-units.nix` | Meridian セッションが起動するユーザーユニット (`hyprland-meridian.target` と部品)。Meridian を有効にした機体だけに入る |
 | `nixos/modules/github.nix` | `gh` と git の GitHub 認証 (下の「GitHub (gh)」) |
 | `nixos/modules/remote-desktop.nix` | リモートデスクトップの受け側: wayvnc、Sunshine、Hyprland 自動ログイン (既定で有効) |
 | `nixos/hosts/<ホスト名>/` | その PC 固有: ハードウェア、ユーザー名、既定から外すセッション、オプトインのモジュール |

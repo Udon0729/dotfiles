@@ -21,6 +21,7 @@
     ./horizon-shell.nix
     ./github.nix
     ./agent-tools.nix
+    ./meridian-units.nix
     ./remote-desktop.nix
   ];
 }
