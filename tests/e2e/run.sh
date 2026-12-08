@@ -206,7 +206,7 @@ qemu-img create -q -f qcow2 -b "$IMAGE" -F qcow2 "$WORK/disk.qcow2" "$DISK_SIZE"
 install -m 644 "$OVMF/OVMF_VARS.fd" "$WORK/vars.fd"
 vm_start
 vm_wait_ssh
-vssh root 'mkdir -p /run/e2e && mount -t 9p -o trans=virtio,version=9p2000.L,msize=1048576 e2e /run/e2e'
+vssh root 'mkdir -p /run/e2e && mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 e2e /run/e2e'
 
 say "flow '$FLOW': the one command"
 flow_prepare
@@ -248,7 +248,7 @@ unit='[Unit]
 Description=Handover test: post-boot checks
 [Service]
 Type=simple
-ExecStart=/run/current-system/sw/bin/bash -c "PATH=/run/current-system/sw/bin; modprobe 9pnet_virtio; mkdir -p /run/e2e; mountpoint -q /run/e2e || mount -t 9p -o trans=virtio,version=9p2000.L,msize=1048576 e2e /run/e2e; exec bash /run/e2e/guest/postboot.sh"
+ExecStart=/run/current-system/sw/bin/bash -c "PATH=/run/current-system/sw/bin; modprobe 9pnet_virtio; mkdir -p /run/e2e; mountpoint -q /run/e2e || mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 e2e /run/e2e; exec bash /run/e2e/guest/postboot.sh"
 '
 dropin='[Unit]
 Wants=e2e-check.service
