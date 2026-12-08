@@ -81,7 +81,7 @@ tests/e2e/run.sh --user <ユーザー名> --host <ホスト名>  # 別の名前�
 |---|---|---|
 | `nixos/` | flake | システム構成 (下の「NixOS 構成」) |
 | `config/<名前>/` | `~/.config/<名前>` からのリンク先 | Hyprland (Lua + Quickshell)、kitty、ghostty、fcitx5、GTK テーマ、EasyEffects、touhou-theme、tmux、zed など |
-| `home/` | `~/` の各ファイルからのリンク先 | `.bashrc`、`.profile`、`.gtkrc-2.0`、`.config/starship.toml`、`.local/bin` のスクリプト、エージェントの設定のうちアプリが書き換えないもの (`.codex/AGENTS.md`、OpenCode の設定、Antigravity のスキル) |
+| `home/` | `~/` の各ファイルからのリンク先 | `.bashrc`、`.profile`、`.gtkrc-2.0`、`.config/starship.toml`、`.local/bin` のスクリプト、エージェントの設定のうちアプリが書き換えないもの (全エージェント共通のルール `.codex/AGENTS.md` と Claude Code / Antigravity / OpenCode からのリンク、OpenCode の設定、Antigravity のスキル) |
 | `seed/` | `~/` の各ファイルの初期値 | アプリ自身が書き換える設定 (Claude Code の `settings.json`、Codex の `config.toml` `hooks.json` `rules/`)。無い場合だけコピーする。`@HOME@` はホームに置き換わる |
 | `share/` | `~/.local/share` の一部からのリンク先 | Ukishima シェル (固定した上流 + ローカル変更)、qylock のラッパーとテーマ一覧、アイコン |
 | `state/` | `~/.local/state` の一部 | セッションの初期状態 (Ukishima の設定、選択中の壁紙とテーマ)。無い場合だけコピーする。`@HOME@` はホームに置き換わる |
