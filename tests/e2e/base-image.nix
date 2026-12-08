@@ -73,7 +73,7 @@ in
 
   tools = pkgs.buildEnv {
     name = "e2e-tools";
-    paths = [ pkgs.qemu_kvm pkgs.socat pkgs.age pkgs.sops pkgs.openssh pkgs.jq ];
+    paths = [ pkgs.qemu_kvm pkgs.socat pkgs.age pkgs.sops pkgs.openssh pkgs.jq pkgs.openssl ];
   };
   ovmf = pkgs.OVMF.fd;
 }

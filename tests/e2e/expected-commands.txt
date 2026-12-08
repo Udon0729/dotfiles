@@ -1,0 +1,14 @@
+# 今の機体で NixOS の構成の外に手で入れていたコマンドのうち、引き継ぐもの
+# (CRITERIA.md H8)。1 行に 1 つ。
+claude
+claude-code-update
+opencode
+opencode-update
+codex-update
+block-antigravity-hook
+wrangler
+wrangler2
+cf-wrangler
+cf
+cloudflare
+wayluse

@@ -45,7 +45,8 @@ done
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "e2e: $*" >&2; exit 1; }
 
-IDS=(A1 A2 B1 B2 B3 B4 B5 B6 B7 C1 C2 C3 C4 C5 C6 D1 D2 D3 D4 D5 E1 F1 F2 F3 F4 G1)
+IDS=(A1 A2 B1 B2 B3 B4 B5 B6 B7 C1 C2 C3 C4 C5 C6 D1 D2 D3 D4 D5 E1 F1 F2 F3 F4 G1
+  H1 H2 H3 H4 H5 H6 H7 H8 I1 I2 I3 J1 J2 J3)
 SHARE="$WORK/share"
 RESULTS="$SHARE/results"
 SSH_PORT="${E2E_SSH_PORT:-2242}"
@@ -98,7 +99,7 @@ say "preparing $REV ($(git -C "$REPO" rev-parse --short "$REV")) and dummy secre
 rm -rf "$SHARE" "$WORK/src" "$WORK/disk.qcow2" "$WORK/vars.fd" "$WORK/secret-input"
 mkdir -p "$RESULTS" "$SHARE/repo" "$SHARE/guest" "$SHARE/fixtures/secrets" "$WORK/src"
 git -C "$REPO" archive "$REV" | tar -x -C "$SHARE/repo"
-cp "$HERE"/guest/* "$SHARE/guest/"
+cp "$HERE"/guest/* "$HERE/expected-commands.txt" "$SHARE/guest/"
 
 # A working copy, as the owner would have it: the flow adds the new host to
 # it the way the README says.
@@ -116,6 +117,23 @@ printf 'dummy.invalid %s\n' "$(cut -d' ' -f1,2 "$FX/.ssh/id_ed25519.pub")" > "$F
 printf 'OPENWEATHER_KEY=%s-weather\n' "$marker" > "$FX/.config/hypr/scripts/quickshell/calendar/.env"
 # Line 2 of an OpenSSH key is the same in every key; line 3 is not.
 { echo "$marker"; sed -n 3p "$FX/.ssh/id_ed25519"; } > "$SHARE/fixtures/markers"
+# The dummy GitHub token, new on every run so that no copy of it can already
+# be in the repository or the store (criteria I1-I3).
+printf 'gho_e2e%s\n' "$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')" > "$SHARE/fixtures/gh-token"
+# A certificate for the stand-in GitHub API of criterion I2.
+mkdir -p "$SHARE/fixtures/tls"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=api.github.com \
+  -addext 'subjectAltName=DNS:api.github.com' \
+  -keyout "$SHARE/fixtures/tls/key.pem" -out "$SHARE/fixtures/tls/cert.pem" 2> /dev/null ||
+  die "could not make the certificate for the stand-in GitHub API"
+chmod 644 "$SHARE/fixtures/tls/key.pem"
+# Dummy large assets: a few files in each directory targets.sh lists (J2).
+( source "$SHARE/repo/targets.sh"; printf '%s\n' "${ASSET_DIRS[@]}" ) > "$SHARE/fixtures/asset-dirs"
+while IFS= read -r d; do
+  mkdir -p "$SHARE/fixtures/assets/$d/nested"
+  head -c 300000 /dev/urandom > "$SHARE/fixtures/assets/$d/e2e-asset.bin"
+  echo "$marker asset in $d" > "$SHARE/fixtures/assets/$d/nested/e2e-asset.txt"
+done < "$SHARE/fixtures/asset-dirs"
 
 
 # --- VM ----------------------------------------------------------------------
@@ -260,6 +278,21 @@ if [ -z "$hits" ]; then record F3 PASS "nothing assumes the host name nixos"
 else
   printf '%s\n' "$hits" > "$RESULTS/f3-hits.txt"
   record F3 FAIL "$(printf '%s\n' "$hits" | wc -l) lines assume host 'nixos' (first: $(printf '%s\n' "$hits" | head -3 | cut -c1-120 | tr '\n\t' '; '))"
+fi
+
+# --- the asset source is not written into the shared part (J3) ---------------
+defs=$(git -C "$WORK/src" grep -nE '^[[:space:]]*(export[[:space:]]+)?ASSET_(SOURCE|HOST)=' -- . ':!tests' |
+  cut -d: -f1 | sort -u | tr '\n' ' ' || true)
+src_default=$(cd "$WORK/src" && env -u DOTFILES_ASSET_SOURCE -u ASSET_SOURCE \
+  bash -c 'source ./targets.sh; printf %s "${ASSET_SOURCE-<unset>}"' 2> /dev/null || true)
+if [ "$defs" != "targets.sh " ]; then
+  record J3 FAIL "the asset source must be set in targets.sh and nowhere else; it is assigned in: ${defs:-no file}"
+elif [ -n "$src_default" ]; then
+  record J3 FAIL "targets.sh names a machine as the asset source: '$src_default'"
+elif ! grep -q tailscale "$WORK/src/fetch-assets.sh"; then
+  record J3 FAIL "with no source set, fetch-assets.sh does not look for one on the tailnet"
+else
+  record J3 PASS "one setting in targets.sh, empty by default: the tailnet is searched"
 fi
 
 # --- report ------------------------------------------------------------------
