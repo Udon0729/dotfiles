@@ -36,11 +36,12 @@ SSH=(ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10)
 find_source() {
   local peer peers
   command -v tailscale >/dev/null || { echo "tailscale is not installed" >&2; return 1; }
+  # Addresses, not names: a machine that does not use the tailnet's DNS
+  # (--accept-dns=false) cannot resolve the names.
   peers="$(tailscale status --json 2>/dev/null | jq -r '
     .Peer // {} | to_entries[] | .value
     | select(.Online == true and (.OS == "linux" or .OS == "macOS"))
-    | (.DNSName // "" | rtrimstr(".")) as $dns
-    | if $dns != "" then $dns else .HostName end')" ||
+    | (.TailscaleIPs // [])[0] // empty')" ||
     { echo "this machine is not on the tailnet (tailscale status failed)" >&2; return 1; }
   for peer in $peers; do
     echo "asking $peer" >&2
@@ -61,6 +62,18 @@ fi
 if [ -n "$SRC" ] && [ "$SRC" = "$(hostname)" ]; then
   echo "this machine is the asset source ($SRC); nothing to fetch"
   exit 0
+fi
+# No other machine has them, but this one does: it is the one the others
+# fetch from.
+if [ -z "$SRC" ]; then
+  have=1
+  for d in "${ASSET_DIRS[@]}"; do
+    [ -n "$(ls -A "$HOME/$d" 2>/dev/null)" ] || have=0
+  done
+  if [ "$have" = 1 ]; then
+    echo "the assets are already on this machine; nothing to fetch"
+    exit 0
+  fi
 fi
 
 case "$SRC" in
