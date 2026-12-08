@@ -154,16 +154,24 @@ cmd_register() {
     die "$OP_REF exists and holds something else; rename or remove that item first"
   fi
 
-  # The key goes in on stdin as an item template, never as an argument.
+  # The key goes in as an item template, never as an argument. If saving
+  # fails, stay signed in and ask where to save instead of starting over.
   "$jq" -n --rawfile key "$WORK/key.txt" --arg title "$SOPS_OP_ITEM" --arg field "$SOPS_OP_FIELD" '{
       title: $title, category: "PASSWORD",
       fields: [
         { id: $field, type: "CONCEALED", purpose: "PASSWORD", label: $field, value: $key },
         { id: "notesPlain", type: "STRING", purpose: "NOTES", label: "notesPlain",
           value: "age key for the sops secrets in the dotfiles repository (nixos/secrets). Read by ./secrets.sh unlock." }
-      ] }' |
-    "$OP" item create "${OP_VAULT_ARGS[@]}" - >/dev/null ||
-    die "could not create the item${SOPS_OP_VAULT:+ in vault '$SOPS_OP_VAULT'} ('op vault list' shows the vault names)"
+      ] }' > "$WORK/item.json"
+  local vault
+  until "$OP" item create "${OP_VAULT_ARGS[@]}" --template "$WORK/item.json" >/dev/null 2>"$WORK/op.err"; do
+    sed 's/^/  /' "$WORK/op.err" >&2
+    echo "could not save the item${SOPS_OP_VAULT:+ in vault '$SOPS_OP_VAULT'}. Vaults in this account:" >&2
+    "$OP" vault list >&2 || true
+    read -r -p "vault to save in (name or ID; empty to give up): " vault || vault=""
+    [ -n "$vault" ] || die "not saved"
+    SOPS_OP_VAULT="$vault"; OP_VAULT_ARGS=(--vault "$vault")
+  done
 
   # Read it back the way a new machine will.
   op_key > "$WORK/have.txt" || die "saved, but $OP_REF cannot be read back"
