@@ -2,13 +2,76 @@
 
 基準は [CRITERIA.md](CRITERIA.md)。実行は `tests/e2e/run.sh`。
 
-## 公開の bootstrap.sh と 1Password 1 回にした回 (未実行)
+## 公開の bootstrap.sh と 1Password 1 回にした回 (コミット 0a90968)
 
-README の 1 コマンドを `curl ... | bash` (公開リポジトリ) にし、clone の
-GitHub サインインを無くした。Tailscale は 1Password の auth key があれば
-ブラウザを開かずに参加する。SDDM の既定セッションは Hyprland にした。
-`tests/e2e/flows/install.sh` と `guest/check.sh` もこの形に合わせてある。
-この回の通しテストはまだ実行していない (結果は下の実行記録に追記する)。
+- 対象: `0a90968` (Hand over from one public bootstrap command; 1Password is the only sign-in)
+- 流れ: `install`、VM のユーザー `tester`、ホスト名 `e2evm`
+- コマンド: `curl -fsSL https://raw.githubusercontent.com/Udon0729/dotfiles/main/bootstrap.sh | bash`
+- テストでの置き換え:
+  - README の bootstrap URL -> `curl` の代役がテスト対象のコピーの bootstrap.sh を返す。DOTFILES_REPO は VM の中の bare リポジトリ (clone も push の先もそこ)
+  - 1 コマンドの実行中の gh -> 呼ばれてもトークンを渡さないだけの代役 (この流れでは GitHub のサインインは無い)。再起動後の検査 (I1-I3) は本物の gh
+  - GitHub の API (I2 の gh auth status だけ) -> ダミーのトークンにだけ 200 を返す代役
+  - tailscale (1 コマンドの実行中) -> 呼ばれたことを記録する代役。auth key で `up` する。本物の tailnet にはログインしない
+  - 大きなファイルの取得元 -> ダミーのファイルを置いたディレクトリ (DOTFILES_ASSET_SOURCE)。tailnet 上の機体からの取得ではない
+  - 1Password の `op` -> ダミーの age 鍵と、ダミーの Tailscale auth key を返す代役。1 回のサインインで両方を読む
+  - nixos/secrets/secrets.yaml -> ダミーの秘密をダミーの鍵で暗号化したもの (./secrets.sh capture で作成)
+  - sudo -> パスワードなし (ハーネスは入力できない)
+
+| ID | 結果 | 詳細 |
+|---|---|---|
+| A1 | PASS | one command, no input asked |
+| A2 | PASS | exit 0 in 18 min |
+| B1 | PASS | graphical.target active |
+| B2 | PASS | /nix/store/63pc9azcs72idk1nvmdjl0mfbncx0qws-nixos-system-e2evm-26.11.20260719.241313f |
+| B3 | PASS | e2evm |
+| B4 | PASS | none failed (running) |
+| B5 | PASS | hyprland.desktop in the system path and in SDDM's /nix/store/2cykbyvvb047ynxj5qwn00j2pa1c3qnr-desktops/share/wayland-sessions; display-manager active |
+| B6 | PASS | /run/current-system/sw/bin/quickshell |
+| B7 | PASS | tester exists, in wheel, password set |
+| C1 | PASS | 172 files |
+| C2 | PASS | present |
+| C3 | PASS | 12 directories |
+| C4 | PASS | ukishima: 106 files state: 7 files |
+| C5 | PASS | 28 files |
+| C6 | PASS | hyprland.lua is writable by tester |
+| D1 | PASS | 5 files match the dummies |
+| D2 | PASS | owners and modes as required |
+| D3 | PASS | private key usable, matches .pub |
+| D4 | PASS | no dummy secret plaintext in /nix/store |
+| D5 | PASS | key file is root-only |
+| E1 | PASS | update command succeeded; B2, C1, D1 still hold |
+| F1 | PASS | all other criteria pass as tester@e2evm |
+| F2 | PASS | no 'munaoka' outside nixos/hosts and machines |
+| F3 | PASS | nothing assumes the host name nixos |
+| F4 | PASS | nothing in the home or /etc names munaoka |
+| G1 | PASS | not exercised in this run (no files were placed beforehand) |
+| H1 | PASS | 2.1.341 (Claude Code) (the published latest) |
+| H2 | PASS | opencode v2.5.1 (the published latest) |
+| H3 | PASS | codex-cli 0.171.0; codex-update present and names no fixed place |
+| H4 | PASS | wrangler: 4.173.0; cf: 1.0.0 |
+| H5 | PASS | the hook works, and Claude Code, Codex and OpenCode all refuse the command |
+| H6 | PASS | wayluse runs; wayluse.service is wanted by graphical-session.target |
+| H7 | PASS | claude-code-launcher: interpreter /etc/agent-launchers/musl/lib/ld-musl-x86_64.so.1; opencode-launcher: interpreter /etc/agent-launchers/glibc/lib/ld-linux-x86-64.so.2; |
+| H8 | PASS | all 12 commands found (1587 commands in PATH) |
+| I1 | PASS | gh auth token and git credential fill both return the dummy token (/run/current-system/sw/bin/gh) |
+| I2 | PASS | gh auth status: exit 0 against the stand-in API (Logged in to github.com account e2e-dummy (GH_TOKEN)) |
+| I3 | PASS | the dummy token is in no file under the home or /nix/store |
+| J1 | PASS | the one command ran 'tailscale up' (stand-in) |
+| J2 | PASS | 7 files |
+| J3 | PASS | one setting in targets.sh, empty by default: the tailnet is searched |
+| K1 | PASS | 11 units present, every ExecStart executable |
+| L1 | PASS | claude, opencode, wrangler and cf were installed by the one command |
+| L2 | PASS | committed, and pushed to the origin as refs/heads/main |
+| L3 | PASS | the command's output lists nothing left to do by hand |
+| L4 | PASS | current-wallpaper -> Pictures/Wallpapers/SaneAspect-Reconstruction/01-utility-lines.jpg (made when the session started) |
+| M1 | PASS | not exercised in this run (flow 'install' installs once) |
+
+不合格: 0 / 46
+
+この回のあとに bootstrap.sh の引用処理 (空白入りのパス、git の無い機体)、
+install.sh の最後の表示、CRITERIA の I 節を直した。どれもこの結果の対象を
+変えない (引用処理は手元で、空白入りのパスと、git の無い nix-shell 経由を
+別に確認した)。
 
 ## 手で入れていたツール、gh、Tailscale と資産、Meridian、install.sh だけで済ませる (コミット 7d7e8ca)
 

@@ -42,12 +42,15 @@ if ! command -v nix-shell >/dev/null 2>&1; then
   exit 1
 fi
 
-# Quote the arguments for the inner shell. install.sh takes a host name or
-# --build-only, so this only has to survive simple words.
-args="$(printf '%q ' "$@")"
+# Build the inner command with %q so that paths with spaces or quotes survive.
+q() { printf '%q' "$1"; }
+args=""
+for a in "$@"; do args="$args $(q "$a")"; done
 if [ -d "$DIR/.git" ]; then
-  action="git -C '$DIR' fetch --quiet origin '$BRANCH' && git -C '$DIR' checkout --quiet '$BRANCH' && git -C '$DIR' pull --quiet --ff-only origin '$BRANCH'"
+  action="git -C $(q "$DIR") fetch --quiet origin $(q "$BRANCH") &&
+          git -C $(q "$DIR") checkout --quiet $(q "$BRANCH") &&
+          git -C $(q "$DIR") pull --quiet --ff-only origin $(q "$BRANCH")"
 else
-  action="git clone --quiet --branch '$BRANCH' '$REPO' '$DIR'"
+  action="git clone --quiet --branch $(q "$BRANCH") $(q "$REPO") $(q "$DIR")"
 fi
-exec nix-shell -p git --run "$action && exec bash '$DIR/install.sh' $args"
+exec nix-shell -p git --run "$action && exec bash $(q "$DIR/install.sh")$args"

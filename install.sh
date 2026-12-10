@@ -244,7 +244,8 @@ Reboot. The machine comes up in Hyprland: the default remote-desktop
 receiver logs in automatically, and Hyprland is SDDM's default session
 either way. Nothing has to be chosen on the login screen.
 
-The handover itself needed one sign-in: 1Password.
+The handover itself needed 1Password (and, if the Tailscale auth key is not
+in 1Password, one browser sign-in for Tailscale).
 Sign-ins that cannot be copied between machines are made when each program
 is first used: Claude Code, Codex, OpenCode, wrangler, Antigravity, Zed,
 the browsers. gh and Tailscale are already signed in.
