@@ -14,7 +14,7 @@
   my.user.name = "munaoka";
   my.dotfiles.path = "/home/munaoka/dotfiles";
 
-  # セッション: Plasma(SDDMの既定・退避先)と Hyprland。
+  # セッション: Plasma(退避先)と Hyprland(SDDMの既定)。
   # Hyprlandのシェルは capsule(Ukishima) を常用し、ilyamiro と Meridian も切り替えて使う。
   my.sessions = {
     plasma.enable = true;

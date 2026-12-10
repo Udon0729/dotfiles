@@ -7,13 +7,23 @@ NixOS のシステム構成とユーザーのデスクトップ設定をまと�
 NixOS を UEFI でインストールしてログインした PC の上で、次を実行する:
 
 ```sh
-nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/dotfiles && ~/dotfiles/install.sh'
+curl -fsSL https://raw.githubusercontent.com/Udon0729/dotfiles/main/bootstrap.sh | bash
 ```
 
-途中で求められるのは 3 つのサインインだけ: GitHub (このリポジトリが private の
-ため)、1Password (秘密の復号鍵を取り出すため)、Tailscale (表示される URL を
-ブラウザで開く)。終わったら再起動し、ログイン画面のセッション選択で Hyprland を
-選ぶ。
+`bootstrap.sh` がこのリポジトリを `~/dotfiles` に取り、`install.sh` を実行する
+(git が無い機体では `nix-shell -p git` の中で行う)。リポジトリは public で、
+秘密は age で暗号化してある (`nixos/secrets/`) ので、実行前にサインインして
+おくものは無い。
+
+途中で求められるサインインは 1Password の 1 回だけ (秘密の復号鍵を取り出す
+ため)。GitHub はサインイン不要 (ホスト定義の push は、復号した `github_token`
+を gh が使う)。Tailscale も、1Password の `dotfiles-tailscale-authkey` に
+auth key を置いておけばブラウザを開かずに参加し、無ければ表示される URL を
+ブラウザで開く。
+
+終わったら再起動する。リモートデスクトップの受け側 (既定) は Hyprland に
+自動ログインし、そうでない機体でも SDDM の既定が Hyprland なので、ログイン
+画面でセッションを選ぶ操作は要らない。
 
 ホスト名とユーザー名は、その PC のものがそのまま使われる。事前にリポジトリへ
 書き足すものは無い。`install.sh` が行うこと (途中で止まっても再実行できる):
@@ -21,19 +31,21 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
 1. `nixos/hosts/<ホスト名>/` を作る: ひな形に、その PC のホスト名、実行した
    ユーザー、リポジトリの置き場所、インストール時のバージョンを書き込み、
    ハードウェア設定をその場で生成する
-2. 秘密の復号鍵を 1Password から取り出して置く
+2. 秘密の復号鍵を 1Password から取り出して置く。同じセッションで、あれば
+   Tailscale の auth key も読む
 3. `nixos-rebuild switch`: システム、ホームからこのリポジトリへのリンク
    (Home Manager)、秘密の配置 (sops-nix) が一度に行われる
 4. `claude`、`opencode`、`wrangler`、`cf` の本体を配布元から取得する
-5. Tailscale にログインする (`sudo tailscale up`。既に参加していれば何もしない)
+5. Tailscale に参加する (auth key があればブラウザ不要。既に参加していれば
+   何もしない)
 6. 壁紙と qylock のテーマ (git に入れない大きなファイル) を、tailnet 上で
    それを持っている PC から取得する (`fetch-assets.sh`)
 7. 作ったホスト定義をコミットして push する (今のブランチへ。受け付けられ
    なければ `host/<ホスト名>` というブランチへ)
 
-4〜7 が済まなかった場合 (ログインを飛ばした、持っている PC が起動していない
-など) も 1〜3 は反映済みで、何が残ったかを最後に表示して終了コード 3 で終わる。
-`install.sh` をもう一度実行すれば残りだけが行われる。
+4〜7 が済まなかった場合 (持っている PC が起動していないなど) も 1〜3 は反映
+済みで、何が残ったかを最後に表示して終了コード 3 で終わる。`install.sh` を
+もう一度実行すれば残りだけが行われる。
 
 既に引き継いだ PC に、その後リポジトリに足されたものを反映するのも同じ:
 
@@ -41,8 +53,9 @@ nix-shell -p git gh --run 'gh auth login && gh repo clone Udon0729/dotfiles ~/do
 cd ~/dotfiles && git pull && ./install.sh
 ```
 
-- 別のホスト名にする: `~/dotfiles/install.sh <ホスト名>` (インストーラー既定の
-  `nixos` のままで、同名の別の機体が既に登録されている場合など)
+- 別のホスト名にする: `curl ... | bash -s -- <ホスト名>` または
+  `~/dotfiles/install.sh <ホスト名>` (インストーラー既定の `nixos` のままで、
+  同名の別の機体が既に登録されている場合など)
 - ビルドだけ試す: `~/dotfiles/install.sh --build-only` (何も反映しない)
 - 大きなファイルの取得元を指定する:
   `DOTFILES_ASSET_SOURCE=<ホスト名、ユーザー@ホスト名、またはディレクトリ> ~/dotfiles/install.sh`
@@ -50,9 +63,10 @@ cd ~/dotfiles && git pull && ./install.sh
 
 1 コマンドのあとに残るのは、機体間でコピーできないログインだけ: Claude Code、
 Codex、OpenCode、wrangler、Antigravity、Zed、ブラウザ (下の「秘密」を参照。
-それぞれ最初に使うときにログインする)。`gh` はログイン不要 (下の「GitHub (gh)」)。
-モニターの配置はその PC のものなので、引き継ぐものは無い (nwg-displays で配置
-する。下の「機体ごとのファイル」)。
+それぞれ最初に使うときにログインする)。`gh` と Tailscale は引き継ぎ済み
+(下の「GitHub (gh)」)。モニターの配置はその PC のものなので、引き継ぐものは
+無い (nwg-displays で配置する。下の「機体ごとのファイル」)。
+ログイン画面でのセッション選択も無い (Hyprland が既定)。
 
 ### 構成を変えたあとの再適用
 
@@ -86,6 +100,7 @@ tests/e2e/run.sh --user <ユーザー名> --host <ホスト名>  # 別の名前�
 | `share/` | `~/.local/share` の一部からのリンク先 | Ukishima シェル (固定した上流 + ローカル変更)、qylock のラッパーとテーマ一覧、アイコン |
 | `state/` | `~/.local/state` の一部 | セッションの初期状態 (Ukishima の設定、選択中の壁紙とテーマ)。無い場合だけコピーする。`@HOME@` はホームに置き換わる |
 | `machines/<ホスト名>/config/` | `~/.config` の一部 | 機体ごとのモニター配置など。ホスト間で共有しない |
+| `bootstrap.sh` | — | 最初の 1 コマンド。clone して `install.sh` を実行する |
 | `install.sh` | — | この PC に引き継ぐ (上記) |
 | `secrets.sh` | — | 暗号化した秘密と復号鍵の操作 |
 | `fetch-assets.sh` | — | 壁紙など git に入れない大きなファイルを取得する |
@@ -129,7 +144,7 @@ Meridian。新しい機体でも何も書かずにこの構成になる。外し
 ```nix
 my.sessions.plasma.enable = false;                    # Plasma を入れない
 my.sessions.hyprland.shells.meridian.enable = false;  # Meridian を入れない
-my.sessions.default = "hyprland";                     # SDDM の既定。未指定なら plasma
+my.sessions.default = "plasma";                       # SDDM の既定。未指定なら hyprland (無効なら plasma)
 ```
 
 外したセッションやシェルの専用パッケージとサービスは入らない。
@@ -166,6 +181,12 @@ Sunshine、SDDM から Hyprland への自動ログイン) も既定で有効で�
 `targets.sh` の `SOPS_OP_*` で変更する)。各 PC には `/var/lib/sops-nix/key.txt`
 として root だけが読める形で置く。
 
+Tailscale の auth key も 1Password に置ける (既定: アイテム
+`dotfiles-tailscale-authkey`、フィールド `password`)。あると `install.sh` は
+ブラウザを開かずに `tailscale up` する。Tailscale の管理画面で Reusable な
+key を作って入れておく (無くても、表示される URL を開けば参加できる)。
+`targets.sh` の `OP_TAILSCALE_*` で変更する。
+
 ```sh
 ./secrets.sh unlock            # 1Password から鍵を取り出して置く (install.sh が実行する)
 ./secrets.sh unlock <ファイル>  # 1Password を使わず、鍵のファイルから置く
@@ -185,7 +206,8 @@ Sunshine、SDDM から Hyprland への自動ログイン) も既定で有効で�
   たびに更新され、コピーすると片方の PC が無効になるので、PC ごとにログインする
 - keyring にあるもの (Antigravity、Zed の GitHub アカウント、ブラウザ)。
   ログインパスワードで暗号化されているので、PC ごとにログインする
-- Tailscale。`install.sh` の中で 1 回ログインする
+- Tailscale。auth key を 1Password に置けばブラウザ不要。無い場合だけ
+  `install.sh` の中で 1 回ブラウザでログインする
 
 ### GitHub (gh)
 
@@ -308,4 +330,5 @@ git -C ~/dotfiles status   # 追跡外で増えたものを確認
 - ユーザー名、ホスト名、ホームのパスは共通部分に書かない。機体ごとの値は
   `nixos/hosts/<ホスト名>/` と `machines/<ホスト名>/` だけに置く
 - `*backup*` / `*.bak` は git の履歴で代替するため追跡しない
-- `.env` などの秘密は平文では追跡しない。引き継ぐものは `nixos/secrets/` に暗号化して入れる
+- `.env` などの秘密は平文では追跡しない。引き継ぐものは `nixos/secrets/` に暗号化して入れる。
+  リポジトリは public なので、秘密は必ず暗号化したものだけを置く

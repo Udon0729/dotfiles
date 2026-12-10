@@ -11,6 +11,7 @@
 #   ./secrets.sh unlock              # 1Password -> SOPS_KEY_FILE (asks to sign in)
 #   ./secrets.sh unlock <key-file>   # the same from a file holding the key
 #   ./secrets.sh register <key-file> # save the key in 1Password (once, by the owner)
+#   ./secrets.sh opfield <item> [field] # read one field from 1Password
 #   ./secrets.sh capture             # re-encrypt this machine's files into SOPS_FILE
 #   ./secrets.sh check [<dir>]       # decrypt into <dir> and compare with this machine
 #   ./secrets.sh list                # names and destinations
@@ -76,13 +77,20 @@ recipient() {
 # Sign in to 1Password. Uses the session there already is (desktop app
 # integration, service account); otherwise adds the account for this run
 # only, in a configuration directory that is removed afterwards.
+# A caller that sets OP_CONFIG_DIR keeps the session across invocations
+# (install.sh does this to read the age key and the Tailscale auth key with
+# one sign-in).
 OP=""
+op_config_owned=0
 op_signin() {
   OP="$(op_tool)"
   if "$OP" whoami >/dev/null 2>&1; then return; fi
   [ -t 0 ] || die "1Password sign-in needs a terminal"
-  workdir
-  export OP_CONFIG_DIR="$WORK/op"
+  if [ -z "${OP_CONFIG_DIR:-}" ]; then
+    workdir
+    export OP_CONFIG_DIR="$WORK/op"
+    op_config_owned=1
+  fi
   mkdir -p -m 700 "$OP_CONFIG_DIR"; chmod 700 "$OP_CONFIG_DIR"
   echo "Sign in to 1Password (sign-in address, email, Secret Key, password):" >&2
   eval "$("$OP" account add --signin)" || die "1Password sign-in failed"
@@ -125,7 +133,9 @@ cmd_unlock() {
        SOPS_OP_FIELD / SOPS_OP_VAULT in targets.sh"
     }
     key_line "$WORK/read.txt" > "$WORK/key.txt"
-    [ -z "${OP_CONFIG_DIR:-}" ] || "$OP" signout >/dev/null 2>&1 || true
+    if [ "$op_config_owned" = 1 ]; then
+      "$OP" signout >/dev/null 2>&1 || true
+    fi
   fi
 
   [ -s "$WORK/key.txt" ] || die "that is not an age key (no AGE-SECRET-KEY- line)"
@@ -135,6 +145,17 @@ cmd_unlock() {
 
   as_root install -D -m 600 "$WORK/key.txt" "$SOPS_KEY_FILE"
   echo "installed the key at $SOPS_KEY_FILE"
+}
+
+# Read one field of a 1Password item. install.sh uses this for the Tailscale
+# auth key (and keeps its 1Password session in OP_CONFIG_DIR so that this and
+# `unlock` share one sign-in).
+cmd_opfield() {
+  local item="${1:-}" field="${2:-$SOPS_OP_FIELD}"
+  [ -n "$item" ] || die "usage: $0 opfield <item> [field]"
+  op_signin
+  "$OP" item get "$item" "${OP_VAULT_ARGS[@]}" \
+    --fields "label=$field" --reveal | tr -d '\r'
 }
 
 cmd_register() {
@@ -254,6 +275,7 @@ cmd_check() {
 
 case "${1:-}" in
   unlock)   shift; cmd_unlock "$@" ;;
+  opfield)  shift; cmd_opfield "$@" ;;
   register) shift; cmd_register "$@" ;;
   capture)  cmd_capture ;;
   check)    shift; cmd_check "$@" ;;

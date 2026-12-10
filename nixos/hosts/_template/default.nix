@@ -23,7 +23,7 @@
   # my.sessions.plasma.enable = false;
   # my.sessions.hyprland.shells.meridian.enable = false;
   # my.sessions.hyprland.shells.horizon.enable = true; # Horizon rice を足す
-  # my.sessions.default = "hyprland"; # SDDMの既定。未指定なら plasma
+  # my.sessions.default = "hyprland"; # SDDMの既定。未指定なら hyprland (無効なら plasma)
 
   # Tailscale SSHは共通で有効。初回だけ `sudo tailscale up` でログインする。
 

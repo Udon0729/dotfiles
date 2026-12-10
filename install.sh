@@ -12,15 +12,18 @@
 #
 #   1. nixos/hosts/<hostname>/ is created from the template with those
 #      three values and this machine's hardware configuration
-#   2. the key that decrypts nixos/secrets/ is fetched from 1Password (one
-#      sign-in) and installed for root
+#   2. the key that decrypts nixos/secrets/ is fetched from 1Password (the
+#      only sign-in) and installed for root; if 1Password also has a
+#      Tailscale auth key, it is read in the same session
 #   3. nixos-rebuild switch: the system, the links from the home directory
 #      into this repository (Home Manager), and the secrets (sops-nix)
 #   4. claude, opencode, wrangler and cf are fetched from their distributors
-#   5. the machine joins the tailnet (one sign-in in a browser)
+#   5. the machine joins the tailnet: with the auth key from 1Password when
+#      there is one, otherwise with one sign-in in a browser
 #   6. the wallpapers and lock screen themes, too large for git, are copied
 #      from a machine on the tailnet that has them (fetch-assets.sh)
-#   7. the new host definition is committed and pushed
+#   7. the new host definition is committed and pushed (gh uses the
+#      github_token secret, so no GitHub sign-in is needed)
 #
 # A machine that was handed over earlier is brought up to date the same way:
 #   git pull && ./install.sh
@@ -32,6 +35,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO="$(pwd -P)"
+source ./targets.sh
 
 NAME=""
 BUILD_ONLY=0
@@ -104,10 +108,36 @@ fi
 
 # --- 2. secrets key ----------------------------------------------------------
 # The system decrypts nixos/secrets/ when it is activated, so the key has to
-# be in place before the switch.
+# be in place before the switch. One 1Password session is kept for both the
+# age key and the optional Tailscale auth key; it is removed before the long
+# build.
 say "key for the encrypted secrets (1Password)"
+OP_WORK=""
+if [ -z "${OP_CONFIG_DIR:-}" ]; then
+  base="${XDG_RUNTIME_DIR:-/dev/shm}"
+  [ -d "$base" ] && [ -w "$base" ] || base="${TMPDIR:-/tmp}"
+  OP_WORK="$(umask 077; mktemp -d "$base/dotfiles-op.XXXXXX")"
+  export OP_CONFIG_DIR="$OP_WORK/op"
+  mkdir -p "$OP_CONFIG_DIR"; chmod 700 "$OP_CONFIG_DIR"
+fi
+op_cleanup() { [ -z "${OP_WORK:-}" ] || rm -rf "$OP_WORK"; }
+trap op_cleanup EXIT
+
 ./secrets.sh unlock || die "the secrets key is not installed.
        Re-run $0, or install the key by hand: ./secrets.sh unlock <key-file>"
+
+# Optional: join the tailnet without opening a browser. The item is not
+# required; without it step 5 falls back to `tailscale up` in the browser.
+TAILSCALE_AUTHKEY=""
+TAILSCALE_AUTHKEY="$(./secrets.sh opfield "$OP_TAILSCALE_ITEM" "$OP_TAILSCALE_FIELD" 2>/dev/null || true)"
+[ -z "$TAILSCALE_AUTHKEY" ] || echo "read the Tailscale auth key from 1Password"
+
+if [ -n "$OP_WORK" ]; then
+  rm -rf "$OP_WORK"
+  OP_WORK=""
+  unset OP_CONFIG_DIR
+fi
+trap - EXIT
 
 # --- 3. system, home links, secrets -----------------------------------------
 say "building and switching to the system (this can take a while the first time)"
@@ -151,6 +181,16 @@ if ! TS="$(command -v tailscale)"; then
   left+=("join the tailnet (tailscale was not found):  sudo tailscale up")
 elif "$TS" status >/dev/null 2>&1; then
   echo "this machine is already on the tailnet"
+elif [ -n "$TAILSCALE_AUTHKEY" ]; then
+  echo "joining the tailnet with the auth key from 1Password"
+  keyfile="$(mktemp)"
+  printf '%s' "$TAILSCALE_AUTHKEY" > "$keyfile"
+  if sudo "$TS" up --auth-key="file:$keyfile" --ssh && "$TS" status >/dev/null 2>&1; then
+    echo "joined the tailnet"
+  else
+    left+=("join the tailnet (the auth key did not work):  sudo tailscale up")
+  fi
+  rm -f "$keyfile"
 else
   echo "Sign in to Tailscale: open the address printed below in a browser (any device)."
   echo "(Ctrl-C skips this step; the rest continues.)"
@@ -200,12 +240,14 @@ fi
 
 say "done"
 cat <<MSG
-Reboot, then pick "Hyprland" in the session menu on the login screen
-(SDDM remembers the choice).
+Reboot. The machine comes up in Hyprland: the default remote-desktop
+receiver logs in automatically, and Hyprland is SDDM's default session
+either way. Nothing has to be chosen on the login screen.
 
+The handover itself needed one sign-in: 1Password.
 Sign-ins that cannot be copied between machines are made when each program
 is first used: Claude Code, Codex, OpenCode, wrangler, Antigravity, Zed,
-the browsers. gh is already signed in.
+the browsers. gh and Tailscale are already signed in.
 MSG
 if [ ${#left[@]} -gt 0 ]; then
   echo

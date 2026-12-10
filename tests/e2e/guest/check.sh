@@ -97,12 +97,16 @@ b4() {
 }
 
 b5() {
-  local f=/run/current-system/sw/share/wayland-sessions/hyprland.desktop dm dirs d
+  local f=/run/current-system/sw/share/wayland-sessions/hyprland.desktop dm dirs d conf
   [ -e "$f" ] || { echo "no $f"; return 1; }
   dm=$(systemctl is-active display-manager.service)
   [ "$dm" = active ] || { echo "display-manager.service is $dm"; return 1; }
+  conf=$(cat /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null)
+  # No one has to pick a session on the login screen.
+  printf '%s\n' "$conf" | grep -Eq '^DefaultSession *= *hyprland\.desktop' ||
+    { echo "SDDM's DefaultSession is not hyprland.desktop"; return 1; }
   # Where SDDM itself looks.
-  dirs=$(cat /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null | sed -n 's/^SessionDir *= *//p' | tr ':\n' '  ')
+  dirs=$(printf '%s\n' "$conf" | sed -n 's/^SessionDir *= *//p' | tr ':\n' '  ')
   [ -n "$dirs" ] || { echo "no SessionDir in /etc/sddm.conf or /etc/sddm.conf.d"; return 1; }
   for d in $dirs; do
     [ -e "$d/hyprland.desktop" ] && { echo "hyprland.desktop in the system path and in SDDM's $d; display-manager active"; return 0; }

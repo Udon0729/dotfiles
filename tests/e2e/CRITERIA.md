@@ -37,7 +37,7 @@
 
 | ID | 基準 |
 |---|---|
-| A1 | README 先頭の 1 コマンドだけで終わる。途中で人の入力を求めない (README が前提として明記した事前のサインインを除く) |
+| A1 | README 先頭の 1 コマンドだけで終わる。途中で人の入力を求めない (1Password の 1 回だけを除く。GitHub と Tailscale のサインインは求めない) |
 | A2 | 終了コード 0 で、3 時間以内に終わる |
 
 ### B. システム
@@ -48,7 +48,7 @@
 | B2 | `/run/current-system` が、テスト対象のコミットの `nixosConfigurations.<ホスト名>` の toplevel と同じストアパス |
 | B3 | ホスト名が指定した名前 |
 | B4 | 失敗した system ユニットが無い (`systemctl --failed` が空) |
-| B5 | Hyprland セッションが選べる: `/run/current-system/sw/share/wayland-sessions/hyprland.desktop` があり、`display-manager.service` が active。加えて (初回の実行後に追加)、SDDM が実際に読むセッションのディレクトリ (`/etc/sddm.conf` と `/etc/sddm.conf.d/*.conf` の `SessionDir`) にも `hyprland.desktop` がある |
+| B5 | Hyprland セッションが選べる: `/run/current-system/sw/share/wayland-sessions/hyprland.desktop` があり、`display-manager.service` が active。加えて (初回の実行後に追加)、SDDM が実際に読むセッションのディレクトリ (`/etc/sddm.conf` と `/etc/sddm.conf.d/*.conf` の `SessionDir`) にも `hyprland.desktop` があり、SDDM の `DefaultSession` が `hyprland.desktop` (ログイン画面で選ばなくてよい) |
 | B6 | 既定のシェル (capsule / Ukishima) の実行ファイル `quickshell` が PATH にある |
 | B7 | ユーザー `<ユーザー>` が存在し、`wheel` に属し、ログインできるパスワードを持つ (`/etc/shadow` のハッシュが空でもロックでもない) |
 
@@ -138,7 +138,7 @@ VM が本物の配布元から取得する (代役なし)。
 
 | ID | 基準 |
 |---|---|
-| J1 | 1 コマンドが Tailscale へのログイン (`tailscale up`) を行う。VM では `tailscale` を代役にし、1 コマンドがそれを呼んだことを確かめる (本物の tailnet へのログインは VM では確かめられない) |
+| J1 | 1 コマンドが Tailscale へ参加する。1Password に auth key があれば、ブラウザを開かずに `tailscale up` を呼ぶ。VM では `tailscale` を代役にし、1 コマンドが `up` を呼んだことを確かめる (本物の tailnet へのログインは VM では確かめられない) |
 | J2 | 再起動後、`targets.sh` の `ASSET_DIRS` がすべて `~` にあり、取得元 (テストではダミーのファイルを置いたディレクトリ。接続先として 1 コマンドに渡す) の全ファイルと内容が一致する |
 | J3 | 取得元の機体の名前が共通部分に直書きされていない: 取得元は `targets.sh` の 1 か所の設定か、tailnet 上の探索で決まる (`fetch-assets.sh` と `install.sh` に機体名が無い) |
 
@@ -154,9 +154,10 @@ Meridian セッション (`config/hypr/meridian/scripts/session`) は systemd �
 
 ### L. install.sh だけで済む (4 回目の追加。実装より先に決めた)
 
-1 コマンドのあとに残る手作業は、対話でのサインイン (GitHub、1Password、
-Tailscale) と、機体間でコピーできないログイン (Claude Code、Codex、wrangler、
-Antigravity など) だけにする。
+1 コマンドのあとに残る手作業は、1Password のサインイン 1 回と、機体間で
+コピーできないログイン (Claude Code、Codex、wrangler、Antigravity など) だけに
+する。GitHub と Tailscale はサインインしない (前者は public な clone と
+`github_token`、後者は auth key で済ませる)。
 
 | ID | 基準 |
 |---|---|

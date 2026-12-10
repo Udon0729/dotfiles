@@ -2,6 +2,14 @@
 
 基準は [CRITERIA.md](CRITERIA.md)。実行は `tests/e2e/run.sh`。
 
+## 公開の bootstrap.sh と 1Password 1 回にした回 (未実行)
+
+README の 1 コマンドを `curl ... | bash` (公開リポジトリ) にし、clone の
+GitHub サインインを無くした。Tailscale は 1Password の auth key があれば
+ブラウザを開かずに参加する。SDDM の既定セッションは Hyprland にした。
+`tests/e2e/flows/install.sh` と `guest/check.sh` もこの形に合わせてある。
+この回の通しテストはまだ実行していない (結果は下の実行記録に追記する)。
+
 ## 手で入れていたツール、gh、Tailscale と資産、Meridian、install.sh だけで済ませる (コミット 7d7e8ca)
 
 基準 H〜M を足した回 (CRITERIA.md)。基準はどれも実装より先にコミットした

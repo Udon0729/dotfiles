@@ -28,6 +28,12 @@ SOPS_OP_VAULT="${SOPS_OP_VAULT:-}" # empty: the account's default vault
 SOPS_OP_ITEM="${SOPS_OP_ITEM:-dotfiles-sops-age-key}"
 SOPS_OP_FIELD="${SOPS_OP_FIELD:-password}"
 
+# Tailscale の auth key を 1Password に置く場合の項目 (install.sh が読む)。
+# 無ければ従来どおり、表示される URL をブラウザで開いてログインする。
+# 管理画面で Reusable な key を作り、password フィールドに入れておく。
+OP_TAILSCALE_ITEM="${OP_TAILSCALE_ITEM:-dotfiles-tailscale-authkey}"
+OP_TAILSCALE_FIELD="${OP_TAILSCALE_FIELD:-password}"
+
 # Upstream of qylock-trial/repo, used when the asset source cannot be reached.
 QYLOCK_URL=https://github.com/Darkkal44/qylock.git
 QYLOCK_REV=c2933f27b655a999911e6699e1b2c67e59cbd428

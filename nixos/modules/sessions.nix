@@ -14,10 +14,10 @@ let
   shells = cfg.hyprland.shells;
 
   # SDDM のセッション名 (plasma.desktop / hyprland.desktop)。
-  # 並び順は my.sessions.default を指定しないときの優先順。
+  # 並び順は my.sessions.default を指定しないときの優先順 (Hyprland が先)。
   enabledSessions =
-    lib.optional cfg.plasma.enable "plasma"
-    ++ lib.optional cfg.hyprland.enable "hyprland";
+    lib.optional cfg.hyprland.enable "hyprland"
+    ++ lib.optional cfg.plasma.enable "plasma";
 
   enabledShells = lib.attrNames (lib.filterAttrs (_: shell: shell.enable) shells);
 
@@ -59,8 +59,8 @@ in
       default = null;
       example = "hyprland";
       description = ''
-        SDDM が既定で選ぶセッション。null なら Plasma を有効にしていれば
-        plasma、そうでなければ hyprland になる。
+        SDDM が既定で選ぶセッション。null なら Hyprland を有効にしていれば
+        hyprland、そうでなければ plasma になる。
       '';
     };
   };
@@ -82,8 +82,8 @@ in
         }
       ];
 
-      # SDDMの既定選択。Plasmaを有効にしたホストでは、追加コンポジタの
-      # 導入後もPlasmaに固定される。
+      # SDDMの既定選択。my.sessions.default を書いていない機体では
+      # Hyprland (無効なら Plasma) になる。
       services.displayManager.defaultSession = lib.mkIf (enabledSessions != [ ]) (
         if cfg.default != null then cfg.default else lib.head enabledSessions
       );
