@@ -236,9 +236,8 @@ in
     pciutils
     usbutils
     keyd
-    # Codexだけは専用のnixpkgs inputから取得し、基幹システムを更新せず最新版へ追従する。
-    codexPkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.codex
-    # Antigravity CLI (agy) も同じ最新nixpkgsから取得。unfreeのため allowUnfree 付きでimportする。
+    # Antigravity CLI (agy) は最新nixpkgsから取得。unfreeのため allowUnfree 付きでimportする。
+    # Codex は home/.local/bin/codex が配布元の最新版を取得して実行する。
     (import codexPkgs {
       system = pkgs.stdenv.hostPlatform.system;
       config.allowUnfree = true;

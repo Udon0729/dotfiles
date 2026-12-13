@@ -4,9 +4,11 @@
 #
 # The tools it uses and the musl loader the binary needs come from the NixOS
 # configuration at a path that never changes (nixos/modules/agent-tools.nix).
+# /etc/static is exposed inside buildFHSEnv sandboxes (e.g. Orca) as well as on
+# the host, whereas /etc/agent-launchers is not.
 set -euo pipefail
 umask 077
-runtime="${AGENT_LAUNCHERS:-/etc/agent-launchers}"
+runtime="${AGENT_LAUNCHERS:-/etc/static/agent-launchers}"
 [[ -x "$runtime/bin/patchelf" && -e "$runtime/musl/lib/ld-musl-x86_64.so.1" ]] || {
     echo "claude-code-update: $runtime がありません (NixOS の構成 agent-tools.nix が用意します)" >&2
     exit 1

@@ -168,8 +168,8 @@ left=()
 # --- 4. command-line tools that follow their distributors' latest ------------
 # Their launchers are in ~/.local/bin (home/.local/bin); each fetches the
 # program itself. Done here so that nothing is left for the first use.
-say "claude, opencode, wrangler, cf (latest versions)"
-for tool in claude-code-update opencode-update "npm-global-tool install"; do
+say "claude, codex, opencode, wrangler, cf (latest versions)"
+for tool in claude-code-update codex-update opencode-update "npm-global-tool install"; do
   # shellcheck disable=SC2086
   "$HOME/.local/bin/"$tool ||
     left+=("install a command-line tool (needs the network):  ~/.local/bin/$tool")

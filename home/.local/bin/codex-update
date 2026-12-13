@@ -1,79 +1,139 @@
 #!/usr/bin/env bash
-# Bring Codex to the latest nixpkgs version without updating the rest of the
-# system: Codex comes from its own flake input (codexPkgs), and only that
-# input's lock is updated before the system is rebuilt.
+# One-shot updater for the official OpenAI Codex CLI on NixOS: fetch the
+# published latest from npm, verify its sha512 integrity, and adapt any
+# dynamically linked helper binary to NixOS.
 #
-# The flake is the one this script lives in (the working copy the home
-# directory is linked to), and the host is this machine's name.
-set -Eeuo pipefail
-
-repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && pwd -P)"
-flake_dir="$repo/nixos"
-flake_ref="$flake_dir#$(hostname)"
-codex_input=codexPkgs
+# The tools it uses and the glibc loader come from the NixOS configuration at
+# a path that never changes (nixos/modules/agent-tools.nix).
+# /etc/static is exposed inside buildFHSEnv sandboxes (e.g. Orca) as well as on
+# the host, whereas /etc/agent-launchers is not.
+set -euo pipefail
+umask 077
 
 usage() {
-  printf '%s\n' \
-    'Usage: codex-update [check|test|switch] [nixos-rebuild options...]' \
-    '' \
-    '  check   Update only codexPkgs and run a dry-build.' \
-    '  test    Update, dry-build, and activate the new generation temporarily.' \
-    '  switch  Update, dry-build, test, and make it the boot default (default).'
+    printf '%s\n' \
+        'Usage: codex-update' \
+        '' \
+        'Fetch and install the latest published OpenAI Codex CLI under' \
+        '~/.local/share/codex-launcher.'
 }
 
-mode=${1:-switch}
 if (($# > 0)); then
-  shift
+    case "$1" in
+        -h|--help|help)
+            usage
+            exit 0
+            ;;
+        *)
+            printf 'Unknown option: %s\n\n' "$1" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
 fi
 
-case "$mode" in
-  check|dry-build)
-    action=check
-    ;;
-  test)
-    action=test
-    ;;
-  switch)
-    action=switch
-    ;;
-  -h|--help|help)
-    usage
-    exit 0
-    ;;
-  *)
-    printf 'Unknown mode: %s\n\n' "$mode" >&2
-    usage >&2
-    exit 2
-    ;;
-esac
-
-if [[ ! -r "$flake_dir/flake.nix" ]]; then
-  printf 'Cannot read %s/flake.nix\n' "$flake_dir" >&2
-  exit 1
-fi
-
-version() {
-  codex --version 2>/dev/null || printf '%s\n' 'codex version unavailable'
+runtime="${AGENT_LAUNCHERS:-/etc/static/agent-launchers}"
+[[ -x "$runtime/bin/patchelf" && -e "$runtime/glibc/lib/ld-linux-x86-64.so.2" ]] || {
+    echo "codex-update: $runtime がありません (NixOS の構成 agent-tools.nix が用意します)" >&2
+    exit 1
 }
-
-printf 'Current Codex: '
-version
-printf 'Updating only flake input: %s (%s/flake.lock)\n' "$codex_input" "$flake_dir"
-nix --extra-experimental-features 'nix-command flakes' flake update "$codex_input" --flake "$flake_dir"
-
-printf '%s\n' 'Running NixOS dry-build...'
-nixos-rebuild dry-build --flake "$flake_ref" "$@"
-
-if [[ "$action" == test || "$action" == switch ]]; then
-  printf '%s\n' 'Activating a temporary test generation...'
-  nixos-rebuild test --flake "$flake_ref" --sudo "$@"
+PATH="$runtime/bin:$PATH"
+base="$HOME/.local/share/codex-launcher"
+mkdir -p "$base/versions"
+exec 9>"$base/update.lock"
+if [[ -x "$base/current/bin/codex" ]]; then
+    # Another invocation can keep using the installed version during an update.
+    flock -n 9 || exit 0
+else
+    # Nothing is installed yet: wait for the invocation that is installing it.
+    flock 9
 fi
-
-if [[ "$action" == switch ]]; then
-  printf '%s\n' 'Switching to the tested generation...'
-  nixos-rebuild switch --flake "$flake_ref" --sudo "$@"
+work=$(mktemp -d "$base/.update.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+curl -fsSL --connect-timeout 3 --max-time 8 \
+    'https://registry.npmjs.org/@openai%2fcodex/latest' -o "$work/root.json"
+read -r version platform_pkg platform_ver < <(python3 - "$work/root.json" <<'PY'
+import json, re, sys
+metadata = json.load(open(sys.argv[1]))
+assert metadata['name'] == '@openai/codex', 'Unexpected package name'
+version = metadata['version']
+assert re.fullmatch(r'\d+\.\d+\.\d+', version), 'Invalid stable version'
+spec = metadata.get('optionalDependencies', {}).get('@openai/codex-linux-x64', '')
+if spec.startswith('npm:'):
+    rest = spec[4:]
+    pkg, ver = rest.rsplit('@', 1)
+else:
+    pkg, ver = '@openai/codex-linux-x64', spec
+assert pkg in ('@openai/codex', '@openai/codex-linux-x64'), f'Unexpected platform package: {pkg}'
+assert re.fullmatch(r'[0-9A-Za-z._-]+', ver), f'Invalid platform version: {ver}'
+print(version, pkg, ver)
+PY
+)
+if [[ -x "$base/current/bin/codex" && "$(readlink "$base/current")" == "versions/$version" ]]; then
+    exit 0
 fi
+echo "Codex $version を導入しています…" >&2
+encoded_pkg="${platform_pkg//\//%2f}"
+curl -fsSL --connect-timeout 5 --max-time 15 \
+    "https://registry.npmjs.org/$encoded_pkg/$platform_ver" -o "$work/platform.json"
+tarball=$(python3 - "$work/platform.json" "$platform_pkg" "$platform_ver" <<'PY'
+import json, sys
+metadata = json.load(open(sys.argv[1]))
+expected_pkg, expected_ver = sys.argv[2], sys.argv[3]
+assert metadata['name'] == expected_pkg, 'Platform package name mismatch'
+assert metadata['version'] == expected_ver, 'Platform version mismatch'
+url = metadata['dist']['tarball']
+assert url.startswith('https://registry.npmjs.org/@openai/') and url.endswith('.tgz'), 'Unexpected tarball URL'
+assert metadata['dist']['integrity'].startswith('sha512-'), 'Expected sha512 integrity'
+print(url)
+PY
+)
+curl -fsSL --connect-timeout 5 --max-time 180 "$tarball" -o "$work/package.tgz"
+python3 - "$work" <<'PY'
+import base64, hashlib, hmac, json, os, pathlib, shutil, sys, tarfile
+work = pathlib.Path(sys.argv[1])
+metadata = json.loads((work / 'platform.json').read_text())
+with (work / 'package.tgz').open('rb') as archive:
+    digest = hashlib.file_digest(archive, 'sha512').digest()
+actual = 'sha512-' + base64.b64encode(digest).decode()
+assert hmac.compare_digest(actual, metadata['dist']['integrity']), 'Package checksum mismatch'
 
-printf 'Codex after update: '
-version
-printf 'The new lock is in %s/flake.lock: commit it to keep this version.\n' "$flake_dir"
+prefix = 'package/vendor/x86_64-unknown-linux-musl/'
+release = work / 'release'
+release.mkdir()
+extracted = 0
+with tarfile.open(work / 'package.tgz') as archive:
+    for member in archive.getmembers():
+        if not member.name.startswith(prefix):
+            continue
+        rel = pathlib.PurePosixPath(member.name[len(prefix):])
+        assert not rel.is_absolute() and '..' not in rel.parts and len(rel.parts) > 0, f'Unsafe member path: {member.name}'
+        if member.isdir():
+            continue
+        assert member.isfile(), f'Unexpected non-regular file in archive: {member.name}'
+        dest = release.joinpath(*rel.parts)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with archive.extractfile(member) as source, dest.open('wb') as target:
+            shutil.copyfileobj(source, target)
+        os.chmod(dest, 0o700 if (member.mode & 0o111) else 0o600)
+        extracted += 1
+assert extracted > 0 and (release / 'bin' / 'codex').is_file(), 'Codex binary missing from archive'
+os.chmod(release / 'bin' / 'codex', 0o700)
+PY
+voice_host="$work/release/codex-resources/voice/bin/codex-voice-host"
+if [[ -f "$voice_host" ]] && patchelf --print-interpreter "$voice_host" >/dev/null 2>&1; then
+    patchelf --set-interpreter "$runtime/glibc/lib/ld-linux-x86-64.so.2" "$voice_host"
+fi
+actual=$(timeout 15 "$work/release/bin/codex" --version)
+[[ "$actual" == "codex-cli $version" ]] || { echo "Codex version check failed: $actual" >&2; exit 1; }
+# Publish atomically, keeping the executable used by existing sessions intact.
+if [[ ! -x "$base/versions/$version/bin/codex" ]]; then
+    mv "$work/release" "$base/versions/$version"
+fi
+if [[ -L "$base/current" ]]; then
+    ln -s "$(readlink "$base/current")" "$work/previous"
+    mv -Tf "$work/previous" "$base/previous"
+fi
+ln -s "versions/$version" "$work/current"
+mv -Tf "$work/current" "$base/current"
+echo "$actual を導入しました。" >&2

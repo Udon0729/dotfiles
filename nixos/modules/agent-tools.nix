@@ -3,15 +3,17 @@
 # コマンドラインの開発ツールのうち、nixpkgs の固定版では古くなるもの。
 # 以前は最初の機体で NixOS の構成の外に手で入れていた。
 #
-# claude / opencode / wrangler / cf は、配布元の最新版をホームに取得する
+# claude / codex / opencode / wrangler / cf は、配布元の最新版をホームに取得する
 # スクリプトが ~/.local/bin にある (リポジトリの home/.local/bin/)。新しい機体
 # では最初に実行したときに本体が入る。ここでは、そのスクリプトが使う道具と、
 # 取得した実行ファイルが動くためのローダーを、変わらないパスに用意する:
 #
-#   /etc/agent-launchers/bin    curl, jq, patchelf など (スクリプトが PATH の先頭に置く)
-#   /etc/agent-launchers/musl   claude (linux-x64-musl) のローダー
-#   /etc/agent-launchers/glibc  opencode のローダーとライブラリ
+#   /etc/static/agent-launchers/bin    curl, jq, patchelf など (スクリプトが PATH の先頭に置く)
+#   /etc/static/agent-launchers/musl   claude (linux-x64-musl) のローダー
+#   /etc/static/agent-launchers/glibc  opencode / codex-voice-host のローダーとライブラリ
 #
+# /etc/agent-launchers ではなく /etc/static/agent-launchers を参照するのは、
+# Orca のような buildFHSEnv サンドボックス内でも /etc/static は見えるため。
 # 取得した実行ファイルにはこのパスを書き込む (/nix/store のパスは書かない)
 # ので、システムを更新して古い musl や glibc が回収されても動き続ける。
 let

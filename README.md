@@ -232,14 +232,14 @@ nixpkgs の固定版では古くなるツールは、配布元の最新版をホ
 | コマンド | 仕組み |
 |---|---|
 | `claude` | 起動のたびに配布元の `latest` を確認し、新しければ取得してチェックサムを検証してから起動する (`claude-code-update`)。確認を省く: `CLAUDE_CODE_SKIP_UPDATE=1 claude` |
+| `codex` | 同じ (`codex-update`、npm の `@openai/codex`)。省く: `CODEX_SKIP_UPDATE=1 codex` |
 | `opencode` | 同じ (`opencode-update`、npm の `@opencode/cli-linux-x64`)。省く: `OPENCODE_SKIP_UPDATE=1 opencode` |
 | `wrangler`、`cf` | npm の最新版を `~/.local/share/npm-global` に入れる (`npm-global-tool install`)。上げる: `npm-global-tool update` |
-| `codex` | nixpkgs から (専用の入力 `codexPkgs`)。上げる: `codex-update` (その入力だけ更新して再構築する) |
 | `wayluse` | 配布元の flake から (入力 `wayluse`)。デーモンはユーザーの systemd ユニットで、Claude Code 用のスキルも同じコミットのものがリンクされる。上げる: `nix flake update wayluse --flake ~/dotfiles/nixos` と再適用 |
 | `block-antigravity-hook` | エージェントが Antigravity (`agy`) を起動するのを止めるフック。Claude Code と Codex の設定 (`seed/`)、OpenCode の設定 (`home/`) から呼ばれる |
 
-`claude` と `opencode` の本体は NixOS 用に ELF のローダーを書き換える。ローダーと
-スクリプトが使う道具は構成が `/etc/agent-launchers/` に用意し、本体にはその
+`claude`・`opencode`・`codex` の動的リンクバイナリは NixOS 用に ELF のローダーを書き換える。ローダーと
+スクリプトが使う道具は構成が `/etc/static/agent-launchers/` に用意し (Orca などの FHS サンドボックス内からも参照可能)、本体にはその
 パスを書き込む (`/nix/store` のパスは書かない) ので、システムを更新しても
 動き続ける。
 

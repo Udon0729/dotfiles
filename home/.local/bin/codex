@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+base="$HOME/.local/share/codex-launcher"
+# All update work finishes before Codex starts. No daemon or timer is used.
+if [[ "${CODEX_SKIP_UPDATE:-0}" != 1 ]]; then
+    if ! timeout 240 "$HOME/.local/bin/codex-update"; then
+        echo 'Codex の更新に失敗しました。導入済みの版で起動します。' >&2
+    fi
+fi
+if [[ ! -x "$base/current/bin/codex" ]]; then
+    echo 'Codex がありません。codex-update を実行してください。' >&2
+    exit 1
+fi
+exec "$base/current/bin/codex" "$@"
